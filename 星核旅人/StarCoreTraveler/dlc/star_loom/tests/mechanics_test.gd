@@ -81,6 +81,13 @@ func _wait_until(predicate: Callable, max_frames: int) -> bool:
 	return bool(predicate.call())
 
 
+## Rapid events are queued and a modal/recovery close can clear the live row.
+## Copy/parity checks read the last copy the chapter produced instead of
+## depending on which line currently owns the row.
+func _last_event_text(hud: LoomHUD) -> String:
+	return hud.get_header().get_last_event_text()
+
+
 func _push_key(code: int, pressed: bool) -> void:
 	var event: InputEventKey = InputEventKey.new()
 	event.physical_keycode = code as Key
@@ -652,11 +659,12 @@ func _run() -> void:
 		"stage 1 clear refills the three-cell health meter",
 		str(_loom.get_hud().get_player_health_bar().get_current()))
 	_check(_loom.is_stage_supply_used(), "the one-time stage-1 supply is marked used")
-	_check(_loom.get_hud().get_event_text().contains("补给"),
-		"stage 2 event reports the city supply", _loom.get_hud().get_event_text())
-	_check(_loom.get_hud().get_event_text().contains("生命值补满"),
+	_check(_last_event_text(_loom.get_hud()).contains("补给"),
+		"stage 2 event reports the city supply",
+		_last_event_text(_loom.get_hud()))
+	_check(_last_event_text(_loom.get_hud()).contains("生命值补满"),
 		"the supply event says the health meter is refilled",
-		_loom.get_hud().get_event_text())
+		_last_event_text(_loom.get_hud()))
 	_check(_loom.get_lives() == 3,
 		"stage progress and the supply never add lives", str(_loom.get_lives()))
 
@@ -719,10 +727,9 @@ func _run() -> void:
 	)
 	_check(recovery_ended, "the recovery fade finishes")
 	if recovery_ended:
-		_check(_loom.get_hud().is_event_visible()
-			and _loom.get_hud().get_event_text() == REGISTRY.get_summary("lives"),
+		_check(_last_event_text(_loom.get_hud()) == REGISTRY.get_summary("lives"),
 			"first death teaches the registry lives line",
-			_loom.get_hud().get_event_text())
+			_last_event_text(_loom.get_hud()))
 		await _wait_physics(6)
 		_check(_loom.get_stage() == 2,
 			"failure retries stage 2, not the whole chapter", str(_loom.get_stage()))

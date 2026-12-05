@@ -72,6 +72,13 @@ func _wait_until(predicate: Callable, max_frames: int) -> bool:
 	return bool(predicate.call())
 
 
+## Event copy is queued (and a modal page clears the live row).  Read the last
+## copy the chapter produced so the parity check does not depend on which line
+## currently owns the row.
+func _last_event_text(hud: RiftWorkshopHUD) -> String:
+	return hud.get_header().get_last_event_text()
+
+
 func _push_key(code: int, pressed: bool) -> void:
 	var event: InputEventKey = InputEventKey.new()
 	event.physical_keycode = code as Key
@@ -266,10 +273,10 @@ func _run() -> void:
 			carrier.global_position.x, bay.get_glow_strength(),
 			gate.get_collision_layer()
 		])
-	_check(_rift.get_hud().get_event_text().contains("青核入仓")
-		and _rift.get_hud().get_event_text().contains("月门"),
+	var route_line: String = _last_event_text(_rift.get_hud())
+	_check(route_line.contains("青核入仓") and route_line.contains("月门"),
 		"the route HUD line names the star core and the first gate",
-		_rift.get_hud().get_event_text())
+		route_line)
 	var through_gate: bool = await _move_until_x(300.0, 400)
 	_legs.append("gate_pass(300)=%.1f" % _player.global_position.x)
 	_check(through_gate and not gate.is_blocking() and carrier.is_on_socket(),

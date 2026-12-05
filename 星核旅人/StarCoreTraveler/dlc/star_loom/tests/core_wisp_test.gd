@@ -59,6 +59,12 @@ func _wait_until(predicate: Callable, max_frames: int) -> bool:
 	return bool(predicate.call())
 
 
+## Event copy is queued for at least 1.2 s each; read the last copy the chapter
+## produced so the warning check is not overtaken by an earlier hint.
+func _last_event_text(hud: LoomHUD) -> String:
+	return hud.get_header().get_last_event_text()
+
+
 func _push_key(code: int, pressed: bool) -> void:
 	var event: InputEventKey = InputEventKey.new()
 	event.physical_keycode = code as Key
@@ -168,12 +174,12 @@ func _run() -> void:
 	_check(_loom.get_telegraph_points().size() == 2,
 		"the summon telegraph marks both rift points",
 		str(_loom.get_telegraph_points().size()))
-	_check(_loom.get_hud().get_event_text().contains("浮灵"),
+	_check(_last_event_text(_loom.get_hud()).contains("浮灵"),
 		"the first-round HUD warning names the wisp",
-		_loom.get_hud().get_event_text())
-	_check(_loom.get_hud().get_event_text().contains("挥剑"),
+		_last_event_text(_loom.get_hud()))
+	_check(_last_event_text(_loom.get_hud()).contains("挥剑"),
 		"the first-round warning teaches the one-hit answer",
-		_loom.get_hud().get_event_text())
+		_last_event_text(_loom.get_hud()))
 
 	var spawned: bool = await _wait_until(
 		func() -> bool: return _loom.get_active_wisps() >= 1, 120

@@ -43,6 +43,11 @@ extends Node2D
 ## dlc/rift_workshop/.
 
 signal level_completed
+## Mirrors the hidden-route exit for tests and evidence.  All three fire before
+## the real scene change; blacked_out carries the alpha that was on screen.
+signal mirror_return_mirror_spawned
+signal mirror_return_walk_finished
+signal mirror_return_blacked_out(alpha: float)
 
 @export var show_intro_guide: bool = true
 ## First-entry opening film; R and combat retries never replay it.
@@ -55,6 +60,7 @@ const LEVEL_FLOW = preload("res://scripts/ui/level_flow.gd")
 const CHAPTER_PROGRESS = preload("res://scripts/ui/chapter_progress.gd")
 const SIDE_ROUTE = preload("res://dlc/shared/side_route/side_route.gd")
 const MIRROR_BLACK_COVER = preload("res://dlc/shared/side_route/mirror_black_cover.gd")
+const MIRROR_RETURN_FX = preload("res://dlc/shared/side_route/mirror_return_fx.gd")
 const RIFT_GUIDE_SCRIPT: Script = preload("res://dlc/rift_workshop/rift_guide.gd")
 const INTRO_CINEMATIC_SCENE: PackedScene = preload(
 	"res://dlc/rift_workshop/rift_intro_cinematic.tscn"
@@ -116,6 +122,15 @@ const KILL_Y: float = 430.0
 const WORLD_RIGHT: float = 1880.0
 const RIFT_SCENE: String = "res://dlc/rift_workshop/rift_workshop.tscn"
 
+## Hidden-route exit uses the same in-world mirror as the DLC3 entrance.
+const MIRROR_RETURN_FADE_IN: float = 0.30
+const MIRROR_RETURN_WALK: float = 0.35
+const MIRROR_RETURN_FADE_OUT: float = 0.80
+const MIRROR_RETURN_OFFSET: float = 28.0
+const MIRROR_RETURN_COVER_LAYER: int = 60
+const MIRROR_RETURN_COVER_COLOR: Color = Color(0.003, 0.008, 0.010, 1.0)
+const VIEW_SIZE: Vector2 = Vector2(640.0, 360.0)
+
 const RECOVERY_FADE_OUT_TIME: float = 0.25
 const RECOVERY_BLACK_HOLD_TIME: float = 0.10
 const RECOVERY_FADE_IN_TIME: float = 0.35
@@ -158,6 +173,16 @@ var _footsteps: Node = null
 var _elapsed: float = 0.0
 var _completed: bool = false
 var _scene_leaving: bool = false
+## Hidden-route exit: mirror at the player, scripted 0.35 s walk into the glass,
+## then 0.8 s to black.  Only the fully black frame may change scenes.
+var _mirror_return_active: bool = false
+var _mirror_return_fx: MirrorReturnFX = null
+var _mirror_return_cover_layer: CanvasLayer = null
+var _mirror_return_cover: ColorRect = null
+var _mirror_return_walking: bool = false
+var _mirror_return_walk_done: bool = false
+var _mirror_return_black: bool = false
+var _mirror_return_tween: Tween = null
 var _arena_entered: bool = false
 ## True only while the mirror fight is actually running; drives the chapter
 ## BGM so leaving/retrying/defeating the boss cannot leave music behind.
@@ -171,6 +196,9 @@ var _arena_intro_left: float = 0.0
 var _first_gate_powered: bool = false
 var _mirror_tip_pending: bool = false
 var _core_tip_pending: bool = false
+## The defeat line owns the event row first; the core tip waits this long so
+## opening the modal cannot clear the line before the player reads it.
+var _core_tip_delay_left: float = 0.0
 var _checkpoint_active: bool = false
 var _finish_time: float = 0.0
 var _objective_key: String = ""
@@ -541,7 +569,7 @@ func _tick_mechanic_popups() -> void:
 	if _core_tip_pending:
 		if MechanicTips.has_seen("rift_core_tip"):
 			_core_tip_pending = false
-		elif _request_mechanic_tip("rift_core_tip"):
+		elif _core_tip_delay_left <= 0.0 and _request_mechanic_tip("rift_core_tip"):
 			_core_tip_pending = false
 
 
@@ -626,6 +654,9 @@ func _physics_process(delta: float) -> void:
 		_arena_intro_left = ARENA_INTRO_TIME
 		_boss.set_suspended(true)
 		_hud.set_boss_visible(true)
+		# A traversal hint still on the row must not push the one-time boss
+		# wake line out of the three-slot queue.
+		_hud.hide_event()
 		_hud.show_event("双面镜 · 裂隙守门者苏醒", 2.2)
 		DemoAudio.play_record_save()
 		_sync_boss_hud()
@@ -642,6 +673,18 @@ func _process(delta: float) -> void:
 		return
 	if _intro_active:
 		return
+	# The player's own physics is off for the scripted walk into the exit mirror;
+	# drive its walk cycle here so it never slides in an idle pose.
+	if (
+		_mirror_return_walking
+		and _player != null
+		and is_instance_valid(_player)
+		and _player.visible
+		and _player.has_method("_update_animation")
+	):
+		_player.call("_update_animation", delta)
+	if _core_tip_delay_left > 0.0:
+		_core_tip_delay_left = maxf(_core_tip_delay_left - delta, 0.0)
 	_tick_post_intro_guide(delta)
 	if not _completed:
 		_elapsed += delta
@@ -854,12 +897,12 @@ func _on_hud_title_requested() -> void:
 func _on_hud_mainline_requested() -> void:
 	if not _completed or not _side_entry:
 		return
-	_return_to_origin()
+	_begin_mirror_return()
 
 
 func _activate_completion_primary() -> void:
 	if _side_entry:
-		_return_to_origin()
+		_begin_mirror_return()
 	else:
 		_return_to_title()
 
@@ -1422,6 +1465,8 @@ func _on_boss_defeated() -> void:
 	_audio.play_complete()
 	_boss_defeat_cue_played = true
 	_core_tip_pending = true
+	# Let the 2.4 s defeat line finish before the modal hides the chrome.
+	_core_tip_delay_left = 2.45
 	_update_finish_marker()
 	_update_objective(true)
 	_sync_boss_hud()
@@ -1545,6 +1590,7 @@ func _begin_recovery(kind: String) -> void:
 	_attack_key_down = false
 	_mirror_tip_pending = false
 	_core_tip_pending = false
+	_core_tip_delay_left = 0.0
 	DemoAudio.play_failure()
 	_hud.set_recovery_alpha(0.0)
 	_player.begin_input_override()
@@ -1658,6 +1704,7 @@ func _retry_boss_current_form() -> void:
 	_boss_defeat_cue_played = false
 	_mirror_tip_pending = false
 	_core_tip_pending = false
+	_core_tip_delay_left = 0.0
 	_damage_immunity_left = 0.8
 	_clear_boss_wisps()
 	_boss.reset_current_form()
@@ -1688,6 +1735,7 @@ func _retry_boss() -> void:
 	_boss_defeat_cue_played = false
 	_mirror_tip_pending = false
 	_core_tip_pending = false
+	_core_tip_delay_left = 0.0
 	_damage_immunity_left = 0.8
 	_clear_boss_wisps()
 	_boss.reset_full()
@@ -1786,6 +1834,7 @@ func _complete_chapter() -> void:
 	_arena_intro_left = 0.0
 	_mirror_tip_pending = false
 	_core_tip_pending = false
+	_core_tip_delay_left = 0.0
 	_player_hits = 0
 	_player.clear_input_buffers()
 	_player.clear_external_force()
@@ -1809,6 +1858,147 @@ func _complete_chapter() -> void:
 	level_completed.emit()
 
 
+## Hidden side run completion: an in-world double mirror appears at the player,
+## they walk into it, and only the fully black frame hands back to DLC3.  The
+## old generic completion emblem fade is deliberately bypassed for this route.
+func _begin_mirror_return() -> void:
+	if _mirror_return_active or _scene_leaving:
+		return
+	if not _completed or not _side_entry:
+		return
+	_mirror_return_active = true
+	_mirror_return_walking = false
+	_mirror_return_walk_done = false
+	_mirror_return_black = false
+	_post_intro_guide_pending = false
+	_footstep_stop()
+	_hud.show_pause(false)
+	_hud.show_completion(false, _elapsed)
+	_hud.show_game_over(false)
+	_hud.set_boss_visible(false)
+	_hud.set_player_health_visible(false)
+	_player.reset_movement_input_state()
+	_player.clear_input_buffers()
+	_player.clear_external_force()
+	_player.lock_completion_input()
+	_player.cancel_attack()
+	_build_mirror_return_cover()
+
+	var player_x: float = _player.global_position.x
+	var mirror_x: float = clampf(
+		player_x - MIRROR_RETURN_OFFSET, 24.0, WORLD_RIGHT - 24.0
+	)
+	if absf(mirror_x - player_x) < 8.0:
+		mirror_x = clampf(
+			player_x + MIRROR_RETURN_OFFSET, 24.0, WORLD_RIGHT - 24.0
+		)
+	_mirror_return_fx = MIRROR_RETURN_FX.new()
+	_mirror_return_fx.name = "MirrorReturn"
+	add_child(_mirror_return_fx)
+	_mirror_return_fx.global_position = Vector2(
+		mirror_x, _player.global_position.y
+	)
+	_mirror_return_fx.set_alpha(0.0)
+	_player.face_direction(1 if mirror_x >= player_x else -1)
+	mirror_return_mirror_spawned.emit()
+
+	_mirror_return_tween = create_tween()
+	_mirror_return_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_mirror_return_tween.tween_method(
+		_mirror_return_fx.set_alpha, 0.0, 1.0, MIRROR_RETURN_FADE_IN
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_mirror_return_tween.tween_callback(_begin_mirror_return_walk)
+
+
+func _begin_mirror_return_walk() -> void:
+	if not _mirror_return_active or _mirror_return_fx == null:
+		return
+	if _player == null or not is_instance_valid(_player):
+		return
+	_mirror_return_walking = true
+	_mirror_return_fx.play_ripple()
+	var target: Vector2 = Vector2(
+		_mirror_return_fx.global_position.x, _player.global_position.y
+	)
+	_player.set_physics_process(false)
+	_player.visible = true
+	_player.velocity = Vector2.ZERO
+	_player.clear_input_buffers()
+	_player.clear_external_force()
+	_player.face_direction(
+		1 if target.x >= _player.global_position.x else -1
+	)
+	if _player.has_method("_apply_animation"):
+		_player.call("_apply_animation", &"walk", true)
+	_mirror_return_tween = create_tween()
+	_mirror_return_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_mirror_return_tween.tween_property(
+		_player, "global_position", target, MIRROR_RETURN_WALK
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_mirror_return_tween.tween_callback(_finish_mirror_return_walk)
+
+
+func _finish_mirror_return_walk() -> void:
+	_mirror_return_walking = false
+	_mirror_return_walk_done = true
+	if _player != null and is_instance_valid(_player):
+		_player.visible = false
+	# One more ripple carries the glass over the last visible body frame while
+	# the black comes up.
+	if _mirror_return_fx != null and is_instance_valid(_mirror_return_fx):
+		_mirror_return_fx.play_ripple()
+	mirror_return_walk_finished.emit()
+	if _mirror_return_cover == null:
+		_on_mirror_return_black()
+		return
+	_mirror_return_cover.visible = true
+	_mirror_return_tween = create_tween()
+	_mirror_return_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_mirror_return_tween.tween_method(
+		_set_mirror_return_cover_alpha,
+		_mirror_return_cover.color.a, 1.0, MIRROR_RETURN_FADE_OUT
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_mirror_return_tween.tween_callback(_on_mirror_return_black)
+
+
+func _build_mirror_return_cover() -> void:
+	if _mirror_return_cover != null:
+		return
+	_mirror_return_cover_layer = CanvasLayer.new()
+	_mirror_return_cover_layer.name = "MirrorReturnCover"
+	_mirror_return_cover_layer.layer = MIRROR_RETURN_COVER_LAYER
+	_mirror_return_cover_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_mirror_return_cover_layer)
+	_mirror_return_cover = ColorRect.new()
+	_mirror_return_cover.name = "Black"
+	_mirror_return_cover.position = Vector2.ZERO
+	_mirror_return_cover.size = VIEW_SIZE
+	_mirror_return_cover.color = Color(
+		MIRROR_RETURN_COVER_COLOR.r,
+		MIRROR_RETURN_COVER_COLOR.g,
+		MIRROR_RETURN_COVER_COLOR.b,
+		0.0
+	)
+	_mirror_return_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mirror_return_cover_layer.add_child(_mirror_return_cover)
+
+
+func _set_mirror_return_cover_alpha(value: float) -> void:
+	if _mirror_return_cover != null:
+		_mirror_return_cover.color.a = clampf(value, 0.0, 1.0)
+
+
+func _on_mirror_return_black() -> void:
+	if _mirror_return_black:
+		return
+	_mirror_return_black = true
+	_set_mirror_return_cover_alpha(1.0)
+	# This signal's value is the evidence that the scene change waited for the
+	# last black frame; no scene change happens before it.
+	mirror_return_blacked_out.emit(1.0)
+	_return_to_origin()
+
+
 func _return_to_title() -> void:
 	if _scene_leaving:
 		return
@@ -1819,6 +2009,7 @@ func _return_to_title() -> void:
 	_scene_leaving = true
 	_mirror_tip_pending = false
 	_core_tip_pending = false
+	_core_tip_delay_left = 0.0
 	_hud.show_pause(false)
 	_hud.show_completion(false, _elapsed)
 	_hud.show_game_over(false)
@@ -1845,6 +2036,7 @@ func _return_to_origin() -> void:
 	_scene_leaving = true
 	_mirror_tip_pending = false
 	_core_tip_pending = false
+	_core_tip_delay_left = 0.0
 	_hud.show_pause(false)
 	_hud.show_completion(false, _elapsed)
 	_hud.show_game_over(false)
@@ -1879,6 +2071,7 @@ func _restart_chapter() -> void:
 	_arena_intro_left = 0.0
 	_mirror_tip_pending = false
 	_core_tip_pending = false
+	_core_tip_delay_left = 0.0
 	_checkpoint_active = false
 	_retry_pending = false
 	_retry_pending_left = 0.0
@@ -2135,6 +2328,38 @@ func get_mirror_black_cover_alpha() -> float:
 
 func is_completed() -> bool:
 	return _completed
+
+
+func is_mirror_return_active() -> bool:
+	return _mirror_return_active
+
+
+func get_mirror_return_mirror() -> MirrorReturnFX:
+	return _mirror_return_fx
+
+
+func get_mirror_return_alpha() -> float:
+	if _mirror_return_fx == null or not is_instance_valid(_mirror_return_fx):
+		return 0.0
+	return _mirror_return_fx.get_alpha()
+
+
+func is_mirror_return_walking() -> bool:
+	return _mirror_return_walking
+
+
+func is_mirror_return_walk_finished() -> bool:
+	return _mirror_return_walk_done
+
+
+func get_mirror_return_black_alpha() -> float:
+	if _mirror_return_cover == null:
+		return 0.0
+	return _mirror_return_cover.color.a
+
+
+func has_mirror_return_reached_black() -> bool:
+	return _mirror_return_black
 
 
 func is_boss_active() -> bool:

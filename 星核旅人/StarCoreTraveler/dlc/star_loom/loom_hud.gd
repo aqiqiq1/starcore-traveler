@@ -909,7 +909,10 @@ func is_gear_warning_visible() -> bool:
 
 func show_event(text_value: String, seconds: float = 1.5) -> void:
 	if _header != null:
-		_header.show_event(text_value, seconds)
+		# Star loom state changes (gate powered, checkpoint recorded, lives
+		# lost) are the only line the player needs right now; an older hint
+		# must not delay them by a full event duration.
+		_header.show_event(text_value, seconds, true)
 
 
 func hide_event() -> void:

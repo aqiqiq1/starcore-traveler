@@ -77,6 +77,13 @@ func _wait_seconds(seconds: float) -> void:
 		await get_tree().process_frame
 
 
+## The HUD queues rapid event lines and a page close can clear the live row.
+## Read the last copy the chapter produced so the one-shot ordering check does
+## not depend on whether the previous line is still on screen.
+func _last_event_text(hud: LoomHUD) -> String:
+	return hud.get_header().get_last_event_text()
+
+
 func _load_loom() -> StarLoom:
 	var packed: PackedScene = load(LOOM_SCENE) as PackedScene
 	if packed == null:
@@ -131,9 +138,9 @@ func _test_first_checkpoint_and_restart() -> void:
 	var checkpoint: LevelCheckpoint = loom.get_checkpoint()
 	var hud: LoomHUD = loom.get_hud()
 	_check(checkpoint.is_activated(), "the checkpoint activates")
-	_check(hud.get_event_text() == loom.get_checkpoint_mirror_hint_text(),
-		"the first checkpoint shows the mirror nudge", hud.get_event_text())
-	_check(not hud.get_event_text().contains("失败从门前恢复"),
+	_check(_last_event_text(hud) == loom.get_checkpoint_mirror_hint_text(),
+		"the first checkpoint shows the mirror nudge", _last_event_text(hud))
+	_check(not _last_event_text(hud).contains("失败从门前恢复"),
 		"the first line is not the generic checkpoint line")
 	_check(HIDDEN_HINT.is_shown(HIDDEN_HINT.CHECKPOINT_MIRROR, P_HINT),
 		"showing the line writes the one-shot marker")
@@ -150,9 +157,9 @@ func _test_first_checkpoint_and_restart() -> void:
 	checkpoint = loom.get_checkpoint()
 	hud = loom.get_hud()
 	_check(checkpoint.is_activated(), "the restarted checkpoint activates")
-	_check(hud.get_event_text() == CHECKPOINT_LINE,
-		"a restart does not repeat the mirror nudge", hud.get_event_text())
-	_check(hud.get_event_text() != loom.get_checkpoint_mirror_hint_text(),
+	_check(_last_event_text(hud) == CHECKPOINT_LINE,
+		"a restart does not repeat the mirror nudge", _last_event_text(hud))
+	_check(_last_event_text(hud) != loom.get_checkpoint_mirror_hint_text(),
 		"the restart line is the old generic checkpoint line")
 	await _drop_loom(loom)
 
@@ -166,7 +173,7 @@ func _test_teaching_line_is_not_clobbered() -> void:
 		return
 	var hud: LoomHUD = loom.get_hud()
 	await _touch_checkpoint(loom)
-	var first_line: String = hud.get_event_text()
+	var first_line: String = _last_event_text(hud)
 	_check(first_line == REGISTRY.get_summary("checkpoint"),
 		"a fresh save gets the checkpoint lesson first", first_line)
 	_check(first_line != loom.get_checkpoint_mirror_hint_text(),
@@ -174,8 +181,8 @@ func _test_teaching_line_is_not_clobbered() -> void:
 	_check(not HIDDEN_HINT.is_shown(HIDDEN_HINT.CHECKPOINT_MIRROR, P_HINT),
 		"the marker waits until the nudge is really shown")
 	await _wait_seconds(2.9)
-	_check(hud.get_event_text() == loom.get_checkpoint_mirror_hint_text(),
-		"the mirror nudge follows the lesson", hud.get_event_text())
+	_check(_last_event_text(hud) == loom.get_checkpoint_mirror_hint_text(),
+		"the mirror nudge follows the lesson", _last_event_text(hud))
 	_check(HIDDEN_HINT.is_shown(HIDDEN_HINT.CHECKPOINT_MIRROR, P_HINT),
 		"the delayed nudge writes the marker")
 	await _drop_loom(loom)

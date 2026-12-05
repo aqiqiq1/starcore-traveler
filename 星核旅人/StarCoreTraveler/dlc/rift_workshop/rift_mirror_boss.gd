@@ -133,9 +133,19 @@ const FACE_ORBIT_SPEED_FORM_3: float = 1.90
 ## translucent through warning and release, and a same-phase J scatters it.
 const CLONE_WARN_TIME: float = 0.60
 const CLONE_RELEASE_TIME: float = 0.24
+const CLONE_FADE_TIME: float = CLONE_WARN_TIME
 const CLONE_OFFSET_X: float = 72.0
 const CLONE_OFFSET_Y: float = -24.0
 const CLONE_HIT_SIZE: Vector2 = Vector2(56.0, 100.0)
+## The double is a real mirror-sprite copy, never a solid second boss:
+## 0.45-0.55 alpha keeps the frame/plates/eye readable as a ghost.
+const CLONE_ALPHA_BASE: float = 0.50
+const CLONE_ALPHA_PULSE: float = 0.03
+const CLONE_ALPHA_RELEASE: float = 0.55
+const CLONE_OUTLINE_PULSE_PERIOD: float = 0.15
+## A shattered double lingers only this long; its logical clone state is
+## already resolved, so the sweep cannot fire after it is gone.
+const CLONE_SHATTER_VISUAL_TIME: float = 0.20
 
 ## Form-3 tracking mirror light.  60 px/s is inside the approved 55-65 px/s
 ## band; the turn rate keeps it dodgeable, and the floor always ends it.
@@ -178,7 +188,10 @@ var _base: Sprite2D = null
 var _cracks: Node2D = null
 var _face_gold: Sprite2D = null
 var _face_cyan: Sprite2D = null
+var _clone_root: Node2D = null
 var _clone_sprite: Sprite2D = null
+var _clone_face_gold: Sprite2D = null
+var _clone_face_cyan: Sprite2D = null
 var _orb_drawer: Node2D = null
 
 var _state: State = State.DORMANT
@@ -243,12 +256,22 @@ var _clone_active: bool = false
 var _clone_positive: bool = true
 var _clone_local: Vector2 = Vector2.ZERO
 var _clone_resolved: bool = true
+## Time since the double was cast.  The 0.6 s fade must not restart when the
+## warning state hands over to the release state.
+var _clone_age: float = 0.0
 var _clone_hit_flash: float = 0.0
 var _clone_warn_draws: int = 0
 var _clone_release_draws: int = 0
+var _clone_outline_draws: int = 0
+var _clone_outline_pulses: int = 0
+var _clone_last_pulse_index: int = -1
+var _clone_warn_rect_draws: int = 0
 var _clone_cast_count: int = 0
 var _clone_release_count: int = 0
 var _clone_shatter_count: int = 0
+## Visual-only timer after a shatter: the clone is logically gone at once, but
+## its translucent body, flash and shards finish inside 0.2 s.
+var _clone_shatter_visual: float = 0.0
 
 # Tracking mirror light (form 3).
 var _homing_active: bool = false
@@ -312,19 +335,31 @@ func _build_sprites() -> void:
 	_face_gold = _make_face("GoldFace", FACE_GOLD, Vector2(-FACE_OFFSET.x, FACE_OFFSET.y))
 	_face_cyan = _make_face("CyanFace", FACE_CYAN, Vector2(FACE_OFFSET.x, FACE_OFFSET.y))
 
-	# Form-2 double: the same stone sheet, translucent and phase-tinted.  It is
-	# a child at z=0, so it reads above the plates but below the player (z=6)
-	# and never creates a second solid-looking mirror.
+	# Form-2 double: the same stone sheet plus the same gold/cyan face plates,
+	# all under one translucent, phase-tinted root.  This is a real copy of the
+	# mirror silhouette (ring, plates, eye), not a warning rectangle.
+	_clone_root = Node2D.new()
+	_clone_root.name = "MirrorDouble"
+	_clone_root.z_index = 0
+	_clone_root.visible = false
+	add_child(_clone_root)
+
 	_clone_sprite = Sprite2D.new()
-	_clone_sprite.name = "MirrorDouble"
+	_clone_sprite.name = "Body"
 	_clone_sprite.texture = BOSS_SHEET
 	_clone_sprite.hframes = 8
 	_clone_sprite.vframes = 1
 	_clone_sprite.centered = true
 	_clone_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_clone_sprite.z_index = 0
-	_clone_sprite.visible = false
-	add_child(_clone_sprite)
+	_clone_sprite.frame = 0
+	_clone_root.add_child(_clone_sprite)
+
+	_clone_face_gold = _make_clone_face(
+		"GoldFace", FACE_GOLD, Vector2(-FACE_OFFSET.x, FACE_OFFSET.y)
+	)
+	_clone_face_cyan = _make_clone_face(
+		"CyanFace", FACE_CYAN, Vector2(FACE_OFFSET.x, FACE_OFFSET.y)
+	)
 
 	# Draw-only sibling above the body/plates but below the player.  The parent
 	# _draw() is behind opaque child sprites, so the orb needs its own node.
@@ -342,6 +377,19 @@ func _make_face(node_name: String, texture: Texture2D, face_position: Vector2) -
 	sprite.position = face_position
 	sprite.z_index = -1
 	add_child(sprite)
+	return sprite
+
+
+func _make_clone_face(
+	node_name: String, texture: Texture2D, face_position: Vector2
+) -> Sprite2D:
+	var sprite: Sprite2D = Sprite2D.new()
+	sprite.name = node_name
+	sprite.texture = texture
+	sprite.centered = true
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.position = face_position
+	_clone_root.add_child(sprite)
 	return sprite
 
 
@@ -506,34 +554,68 @@ func _orbit_faces(speed: float, radius: float) -> void:
 	_face_cyan.rotation = sin(angle + PI) * 0.06
 
 
-## The double stays a translucent copy in the air.  Alpha rises during the
-## 0.6 s warning, then holds a firmer ghost for the single release frame; a
-## same-phase hit flashes it white before it scatters.
+## The double is a real mirror copy: same body frames, same gold/cyan plates,
+## same central eye.  It fades in over the whole 0.6 s warning at 0.45-0.55
+## alpha and is only lightly tinted by its phase.  A same-phase hit turns the
+## copy white for its 0.2 s shatter instead of hiding it on the same frame.
 func _animate_clone() -> void:
-	if _clone_sprite == null:
+	if _clone_root == null:
 		return
 	if not _clone_active:
-		_clone_sprite.visible = false
+		if _clone_shatter_visual > 0.0:
+			var shrink: float = clampf(
+				_clone_shatter_visual / CLONE_SHATTER_VISUAL_TIME, 0.0, 1.0
+			)
+			_clone_root.visible = true
+			_clone_root.position = _clone_local
+			_clone_root.scale = Vector2.ONE * (1.0 + 0.10 * (1.0 - shrink))
+			_clone_root.modulate = Color(1.0, 1.0, 1.0, 0.86 * shrink)
+		else:
+			_clone_root.visible = false
+			_clone_root.scale = Vector2.ONE
 		return
-	_clone_sprite.visible = true
-	_clone_sprite.position = _clone_local
+	_clone_root.visible = true
+	_clone_root.position = _clone_local
+	_clone_root.scale = Vector2.ONE
 	_clone_sprite.frame = int(_sway_time * 2.0) % 4
-	var pulse: float = 0.5 + 0.5 * sin(_sway_time * 9.0)
-	var alpha: float = 0.42 + 0.10 * pulse
+	var bob: float = sin(_sway_time * 2.3) * 1.0
+	_clone_face_gold.position = Vector2(-FACE_OFFSET.x, FACE_OFFSET.y + bob)
+	_clone_face_cyan.position = Vector2(FACE_OFFSET.x, FACE_OFFSET.y + bob)
+	_clone_face_gold.rotation = sin(_sway_time * 1.7) * 0.025
+	_clone_face_cyan.rotation = sin(_sway_time * 1.7 + PI) * 0.025
+	var fade: float = clampf(_clone_age / CLONE_FADE_TIME, 0.0, 1.0)
+	fade = smoothstep(0.0, 1.0, fade)
+	var target_alpha: float = CLONE_ALPHA_BASE
 	if _state == State.CLONE_RELEASE:
-		alpha = 0.72
-	var tint: Color = GOLD_PALE if _clone_positive else CYAN_PALE
+		target_alpha = CLONE_ALPHA_RELEASE
+	target_alpha = clampf(
+		target_alpha + sin(_sway_time * 9.0) * CLONE_ALPHA_PULSE,
+		0.45, 0.55
+	)
+	var alpha: float = target_alpha * fade
+	var phase_tint: Color = GOLD if _clone_positive else CYAN
+	var tint: Color = Color(
+		lerpf(1.0, phase_tint.r, 0.18),
+		lerpf(1.0, phase_tint.g, 0.18),
+		lerpf(1.0, phase_tint.b, 0.18),
+		alpha
+	)
 	if _clone_hit_flash > 0.0:
-		tint = WHITE
-		alpha = minf(alpha + 0.35 * _clone_hit_flash, 0.96)
-	_clone_sprite.modulate = Color(tint.r, tint.g, tint.b, alpha)
+		tint = Color.WHITE
+		tint.a = minf(alpha + 0.40 * _clone_hit_flash, 0.96)
+	_clone_root.modulate = tint
 
 
 func _update_flashes(delta: float) -> void:
 	_expose_flash = maxf(_expose_flash - delta * 4.0, 0.0)
 	_core_hit_flash = maxf(_core_hit_flash - delta * 6.0, 0.0)
 	_phase_flash = maxf(_phase_flash - delta * 2.5, 0.0)
+	_clone_age += delta
 	_clone_hit_flash = maxf(_clone_hit_flash - delta * 6.0, 0.0)
+	if _clone_shatter_visual > 0.0:
+		_clone_shatter_visual = maxf(_clone_shatter_visual - delta, 0.0)
+		if _clone_shatter_visual <= 0.0 and _clone_root != null:
+			_clone_root.visible = false
 	_anchor_portal_time = maxf(_anchor_portal_time - delta, 0.0)
 	var alive: Array[Dictionary] = []
 	for burst: Dictionary in _bursts:
@@ -611,7 +693,17 @@ func reset_full() -> void:
 	_clone_shatter_count = 0
 	_clone_warn_draws = 0
 	_clone_release_draws = 0
+	_clone_outline_draws = 0
+	_clone_outline_pulses = 0
+	_clone_last_pulse_index = -1
+	_clone_warn_rect_draws = 0
+	_clone_age = 0.0
 	_clone_hit_flash = 0.0
+	_clone_shatter_visual = 0.0
+	if _clone_root != null:
+		_clone_root.visible = false
+		_clone_root.scale = Vector2.ONE
+		_clone_root.modulate = Color.WHITE
 	_homing_cast_count = 0
 	_homing_fire_count = 0
 	_homing_ground_hit_count = 0
@@ -1254,7 +1346,10 @@ func _start_clone() -> void:
 	_clone_local = Vector2(CLONE_OFFSET_X * side, CLONE_OFFSET_Y)
 	_clone_active = true
 	_clone_resolved = false
+	_clone_age = 0.0
 	_clone_hit_flash = 0.0
+	_clone_shatter_visual = 0.0
+	_clone_last_pulse_index = -1
 	_clone_cast_count += 1
 	_animate_clone()
 	_enter_state(State.CLONE_WARN, CLONE_WARN_TIME)
@@ -1297,14 +1392,20 @@ func _shatter_clone() -> void:
 		return
 	_clone_shatter_count += 1
 	_clone_hit_flash = 1.0
+	_clone_shatter_visual = CLONE_SHATTER_VISUAL_TIME
 	_bursts.append({
 		"center": _clone_local, "color": PURPLE_PALE,
-		"t": 0.0, "life": 0.50, "kind": "clone",
+		"t": 0.0, "life": 0.35, "kind": "clone",
 	})
+	_bursts.append({
+		"center": _clone_local,
+		"color": WHITE, "t": 0.0, "life": 0.20, "kind": "clone_shard",
+	})
+	# Logical removal is immediate (the sweep can never fire).  The node itself
+	# finishes its white flash + shards inside the 0.2 s visual timer.
 	_clone_active = false
-	if _clone_sprite != null:
-		_clone_sprite.visible = false
 	_clone_resolved = true
+	_animate_clone()
 	if _state == State.CLONE_WARN:
 		_enter_idle(0.90)
 	queue_redraw()
@@ -1318,8 +1419,9 @@ func _finish_clone() -> void:
 			"t": 0.0, "life": 0.40, "kind": "clone",
 		})
 	_clone_active = false
-	if _clone_sprite != null:
-		_clone_sprite.visible = false
+	_clone_shatter_visual = 0.0
+	if _clone_root != null:
+		_clone_root.visible = false
 	_clone_resolved = true
 	_enter_idle(_form_attack_gap())
 
@@ -1452,9 +1554,12 @@ func _deactivate_homing() -> void:
 func _clear_new_attacks() -> void:
 	_clone_active = false
 	_clone_resolved = true
+	_clone_age = 0.0
 	_clone_hit_flash = 0.0
-	if _clone_sprite != null:
-		_clone_sprite.visible = false
+	_clone_shatter_visual = 0.0
+	if _clone_root != null:
+		_clone_root.visible = false
+		_clone_root.scale = Vector2.ONE
 	_homing_active = false
 	_homing_time_left = 0.0
 	_homing_trail.clear()
@@ -1745,58 +1850,76 @@ func _draw_sweep_gap() -> void:
 		draw_rect(Rect2(offset + 3.0, y - 4.0, 1.0, 3.0), Color(RED, 0.62 * blink))
 
 
-## Form-2 double warning: a red low-line laser warning (same dodge read as the
-## real sweep) plus a phase-coloured bracket around the ghost.  The ghost body
-## itself is drawn by the child sprite; this only adds the read.
+## Form-2 double warning: a 1 px gold/cyan line hugging the mirror silhouette,
+## pulsing once every 0.15 s.  There is deliberately no rectangular warning
+## box: the real body, plates and eye already carry the silhouette read.
 func _draw_clone_warning() -> void:
 	_clone_warn_draws += 1
-	var progress: float = clampf(_state_time / maxf(_state_duration, 0.01), 0.0, 1.0)
-	var y: float = floor_y - global_position.y - 18.0
-	var left: float = arena_left - global_position.x
-	var width: float = arena_right - arena_left
-	var flash: float = 0.45 + 0.55 * absf(sin(_state_time * 18.0))
-	draw_rect(Rect2(left, y, width, 1.0), Color(RED, flash))
-	draw_rect(Rect2(left, y - 4.0, width, 1.0), Color(RED, 0.16 + 0.22 * progress))
-	for index: int in range(20):
-		var x: float = left + float(index) * width / 19.0
-		draw_rect(Rect2(x, y - 5.0 - 2.0 * progress, 1.0, 3.0), Color(RED, 0.55))
-	# The ghost's phase colour sits on the same low line, so the player reads
-	# "this beam is the double's, and its phase is X" in one glance.
+	_clone_outline_draws += 1
+	var pulse_index: int = int(floor(_state_time / CLONE_OUTLINE_PULSE_PERIOD))
+	if pulse_index != _clone_last_pulse_index:
+		_clone_last_pulse_index = pulse_index
+		_clone_outline_pulses += 1
+	# Starts bright on the cast frame, then pulses once every 0.15 s.
+	var pulse: float = 0.5 + 0.5 * cos(
+		TAU * _state_time / CLONE_OUTLINE_PULSE_PERIOD
+	)
 	var tint: Color = GOLD if _clone_positive else CYAN
-	var center: Vector2 = _clone_local
-	draw_rect(
-		Rect2(center + Vector2(-30.0, -54.0), Vector2(60.0, 108.0)),
-		Color(tint, 0.10 + 0.10 * progress)
-	)
-	draw_rect(
-		Rect2(center + Vector2(-31.0, -55.0), Vector2(62.0, 110.0)),
-		Color(tint, 0.62), false, 1.0
-	)
-	for offset: Vector2 in [Vector2(-24.0, -46.0), Vector2(18.0, -46.0)]:
-		draw_rect(Rect2(center + offset, Vector2(6.0, 2.0)), Color(tint, 0.80))
-	for index: int in range(12):
-		var x: float = center.x - 26.0 + float(index) * 4.6
-		draw_rect(Rect2(x, y - 2.0, 2.0, 1.0), Color(tint, 0.45 + 0.35 * flash))
-	_draw_phase_icon(Vector2(center.x, y + 10.0), tint, 0.82)
+	var center: Vector2 = _clone_local + Vector2(0.0, -2.0)
+	# Two pixels clear of the body rim so the 1 px line does not disappear into
+	# the mirror's own gold/cyan edge.
+	var half: Vector2 = Vector2(67.0, 59.0)
+	var points: PackedVector2Array = PackedVector2Array()
+	var segments: int = 72
+	for index: int in range(segments + 1):
+		var angle: float = TAU * float(index) / float(segments)
+		points.append(Vector2(
+			round(center.x + cos(angle) * half.x),
+			round(center.y + sin(angle) * half.y)
+		))
+	var line_color: Color = tint.lerp(WHITE, 0.24 * pulse)
+	line_color.a = 0.38 + 0.62 * pulse
+	draw_polyline(points, line_color, 1.0, false)
+	# One small phase glint on top of the frame, once per pulse.
+	if pulse > 0.55:
+		var glint: Color = Color(tint, (pulse - 0.55) / 0.45)
+		draw_polyline(
+			PackedVector2Array([
+				Vector2(center.x - 7.0, center.y - half.y - 1.0),
+				Vector2(center.x + 7.0, center.y - half.y - 1.0),
+			]),
+			glint, 1.0, false
+		)
 
 
 func _draw_clone_release() -> void:
 	_clone_release_draws += 1
 	var progress: float = clampf(_state_time / maxf(_state_duration, 0.01), 0.0, 1.0)
 	var left: float = arena_left - global_position.x
-	var width: float = arena_right - arena_left
+	var right: float = arena_right - global_position.x
 	var y: float = floor_y - global_position.y - 18.0
 	var alpha: float = 0.95 * (1.0 - progress * 0.45)
 	var tint: Color = GOLD_PALE if _clone_positive else CYAN_PALE
-	draw_rect(Rect2(left, y, width, 2.0), Color(WHITE, alpha))
-	draw_rect(Rect2(left, y - 2.0, width, 1.0), Color(tint, 0.48 * alpha))
-	draw_rect(Rect2(left, y + 2.0, width, 1.0), Color(RED, 0.55 * alpha))
-	var center: Vector2 = _clone_local
-	draw_rect(
-		Rect2(center + Vector2(-30.0, -54.0), Vector2(60.0, 108.0)),
-		Color(tint, 0.26 * alpha)
+	# One thin low arc, not a rectangle.  The shallow 4 px bow keeps the beam
+	# readable against the floor while the actual hit line is unchanged.
+	var arc: PackedVector2Array = PackedVector2Array()
+	var fringe: PackedVector2Array = PackedVector2Array()
+	var segments: int = 40
+	for index: int in range(segments + 1):
+		var t: float = float(index) / float(segments)
+		var point_y: float = round(y - sin(t * PI) * 4.0)
+		arc.append(Vector2(round(lerpf(left, right, t)), point_y))
+		fringe.append(Vector2(round(lerpf(left, right, t)), point_y - 1.0))
+	draw_polyline(fringe, Color(tint, 0.60 * alpha), 1.0, false)
+	draw_polyline(arc, Color(WHITE, 0.90 * alpha), 1.0, false)
+	# A short bright start at the double's feet; still one continuous arc.
+	draw_polyline(
+		PackedVector2Array([
+			Vector2(round(_clone_local.x - 12.0), round(y + 1.0)),
+			Vector2(round(_clone_local.x + 12.0), round(y + 1.0)),
+		]),
+		Color(tint, 0.80 * alpha), 1.0, false
 	)
-	_draw_phase_icon(Vector2(center.x, y + 10.0), tint, 0.92 * alpha)
 
 
 ## Form-3 charge: the core opens a white/cyan eye and a dashed sight line runs
@@ -2404,6 +2527,53 @@ func get_clone_release_count() -> int:
 
 func get_clone_shatter_count() -> int:
 	return _clone_shatter_count
+
+
+func get_clone_body_texture() -> Texture2D:
+	return _clone_sprite.texture if _clone_sprite != null else null
+
+
+func get_clone_face_texture(positive: bool) -> Texture2D:
+	var face: Sprite2D = _clone_face_gold if positive else _clone_face_cyan
+	return face.texture if face != null else null
+
+
+func get_clone_fade_time() -> float:
+	return CLONE_FADE_TIME
+
+
+func get_clone_target_alpha() -> float:
+	return CLONE_ALPHA_BASE
+
+
+func get_clone_alpha() -> float:
+	return _clone_root.modulate.a if _clone_root != null else 0.0
+
+
+func is_clone_visual_visible() -> bool:
+	return _clone_root != null and _clone_root.visible
+
+
+func get_clone_outline_draw_count() -> int:
+	return _clone_outline_draws
+
+
+func get_clone_outline_pulse_count() -> int:
+	return _clone_outline_pulses
+
+
+func get_clone_outline_pulse_period() -> float:
+	return CLONE_OUTLINE_PULSE_PERIOD
+
+
+## The warning path deliberately draws only a 1 px polyline.  This counter stays
+## zero and is asserted by boss_v2_test.
+func get_clone_warning_rect_draw_count() -> int:
+	return _clone_warn_rect_draws
+
+
+func get_clone_shatter_visual_time_left() -> float:
+	return _clone_shatter_visual
 
 
 func is_homing_active() -> bool:

@@ -1197,6 +1197,12 @@ func is_completion_primary_mainline() -> bool:
 func _on_completion_primary_pressed() -> void:
 	if _completion_primary != null:
 		_completion_primary.disabled = true
+	# The hidden side run leaves through an in-world double mirror: the chapter
+	# owns that walk/fade beat so the player sees the glass at their feet.  The
+	# generic emblem fade would cut it off before the mirror can appear.
+	if _completion_primary_mainline:
+		mainline_requested.emit()
+		return
 	if not CompletionMirrorFade.play(self, _emit_completion_primary):
 		_emit_completion_primary()
 

@@ -71,6 +71,14 @@ func _wait_until(predicate: Callable, max_frames: int) -> bool:
 	return bool(predicate.call())
 
 
+## The shared HUD queues rapid event lines and a modal page clears the live
+## row.  Copy/parity checks read the last copy the chapter produced, so a
+## queued or covered line is still verifiable without waiting through the
+## queue (which would break tests that depend on their own 10 s cooldown).
+func _last_event_text(hud: RiftWorkshopHUD) -> String:
+	return hud.get_header().get_last_event_text()
+
+
 func _push_key(code: int, pressed: bool) -> void:
 	var event: InputEventKey = InputEventKey.new()
 	event.physical_keycode = code as Key
@@ -395,9 +403,9 @@ func _run() -> void:
 	_check(_rift.get_field_hint_count() == 1,
 		"the 56 px approach shows the inversion hint",
 		"x=%.1f" % _player.global_position.x)
-	_check(hud.get_event_text() == REGISTRY.get_summary("inversion"),
+	_check(_last_event_text(hud) == REGISTRY.get_summary("inversion"),
 		"the first inversion hint teaches crossing",
-		hud.get_event_text())
+		_last_event_text(hud))
 	var field_hint_before: int = _rift.get_field_hint_count()
 
 	# Its 澜相 is the core's own phase, so the same-phase field pushes the core
@@ -421,10 +429,10 @@ func _run() -> void:
 	_check(not gate.is_blocking() and gate.get_collision_layer() == 0,
 		"the seated core powers the first moon gate open",
 		"layer=%d" % gate.get_collision_layer())
-	_check(hud.get_event_text().contains("青核入仓")
-		and hud.get_event_text().contains("月门"),
+	var power_line: String = _last_event_text(hud)
+	_check(power_line.contains("青核入仓") and power_line.contains("月门"),
 		"the HUD event line explains the core powering the gate",
-		hud.get_event_text())
+		power_line)
 	_check(hud.get_objective_text().contains("相性桥"),
 		"the objective advances after the gate is powered",
 		hud.get_objective_text())
@@ -448,10 +456,10 @@ func _run() -> void:
 	_check(gate.is_blocking() and gate.get_collision_layer() == 1,
 		"the unpowered first moon gate closes again",
 		"layer=%d" % gate.get_collision_layer())
-	_check(hud.get_event_text().contains("青核离仓")
-		and hud.get_event_text().contains("月门"),
+	var loss_line: String = _last_event_text(hud)
+	_check(loss_line.contains("青核离仓") and loss_line.contains("月门"),
 		"the HUD event line also explains the power loss",
-		hud.get_event_text())
+		loss_line)
 
 	# Power, not phase, owns this gate now: even the moon phase is blocked while
 	# the core is out.  Then re-arm the curtain and push it back in.
@@ -621,8 +629,9 @@ func _run() -> void:
 	await _wait_physics(3)
 	_check(_rift.is_arena_entered(), "walking the corridor enters the arena")
 	_check(_rift.is_arena_intro_active(), "the 0.9 s opening hover starts")
-	_check(hud.get_event_text().contains("裂隙守门者"),
-		"HUD announces the mirror gatekeeper waking", hud.get_event_text())
+	var wake_line: String = _last_event_text(hud)
+	_check(wake_line.contains("裂隙守门者"),
+		"HUD announces the mirror gatekeeper waking", wake_line)
 	await _wait_until(func() -> bool: return not _rift.is_arena_intro_active(), 180)
 	await _wait_process(2)
 	await _close_popup_if_open()

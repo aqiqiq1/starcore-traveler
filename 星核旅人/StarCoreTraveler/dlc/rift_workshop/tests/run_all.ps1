@@ -67,6 +67,7 @@ $summary += Invoke-Case "rift_mech" "res://dlc/rift_workshop/tests/mechanics_tes
 $summary += Invoke-Case "rift_boss_v2" "res://dlc/rift_workshop/tests/boss_v2_test.tscn" "boss_v2_test" $true
 $summary += Invoke-Case "rift_mirror" "res://dlc/rift_workshop/tests/mirror_pass_test.tscn" "mirror_pass_test" $true
 $summary += Invoke-Case "rift_route" "res://dlc/rift_workshop/tests/route_test.tscn" "route_test" $true
+$summary += Invoke-Case "rift_mirror_return" "res://dlc/rift_workshop/tests/mirror_return_test.tscn" "mirror_return_test" $true
 $summary += Invoke-Case "rift_polish" "res://dlc/rift_workshop/tests/polish_test.tscn" "polish_test" $true
 $summary += Invoke-Case "rift_parity" "res://dlc/rift_workshop/tests/parity_test.tscn" "parity_test" $true
 $summary += Invoke-Case "rift_title" "res://dlc/rift_workshop/tests/title_test.tscn" "title_test" $true

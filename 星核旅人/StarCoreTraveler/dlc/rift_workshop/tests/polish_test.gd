@@ -60,6 +60,13 @@ func _wait_until(predicate: Callable, max_frames: int) -> bool:
 	return bool(predicate.call())
 
 
+## The HUD queues rapid event lines and a modal page clears the live row.
+## Copy/parity checks read the last copy the chapter produced, so they do not
+## wait through the queue and disturb the collapse timing they assert next.
+func _last_event_text(hud: RiftWorkshopHUD) -> String:
+	return hud.get_header().get_last_event_text()
+
+
 func _push_key(code: int, pressed: bool) -> void:
 	var event: InputEventKey = InputEventKey.new()
 	event.physical_keycode = code as Key
@@ -178,9 +185,9 @@ func _run() -> void:
 	var shatter_before: int = int(DemoAudio.get_play_count("shell_shatter"))
 	boss.debug_shatter_face(true)
 	await _wait_physics(3)
-	_check(hud.get_event_text() == "金面盘碎裂 · 还差一面",
+	_check(_last_event_text(hud) == "金面盘碎裂 · 还差一面",
 		"gold shatter event keeps the remaining-plate count",
-		hud.get_event_text())
+		_last_event_text(hud))
 	_check(int(DemoAudio.get_play_count("shell_shatter")) == shatter_before + 1,
 		"gold shatter plays the shell cue")
 	_check(hud.get_boss_status().is_gold_intact() == false
@@ -188,8 +195,8 @@ func _run() -> void:
 		"boss status row shows one broken plate")
 	boss.debug_shatter_face(false)
 	await _wait_physics(3)
-	_check(hud.get_event_text() == "两面盘已碎 · 中央核心暴露",
-		"second shatter settles on the exposed-core line", hud.get_event_text())
+	_check(_last_event_text(hud) == "两面盘已碎 · 中央核心暴露",
+		"second shatter settles on the exposed-core line", _last_event_text(hud))
 	_check(hud.get_boss_status().is_core_exposed(),
 		"boss status row shows the exposed core")
 
@@ -199,8 +206,8 @@ func _run() -> void:
 	await _jab()
 	_check(boss.get_core_hp() == 2, "a core hit removes one core cell",
 		str(boss.get_core_hp()))
-	_check(hud.get_event_text() == "核心命中 · 还剩 2 次",
-		"core hit line keeps the remaining count", hud.get_event_text())
+	_check(_last_event_text(hud) == "核心命中 · 还剩 2 次",
+		"core hit line keeps the remaining count", _last_event_text(hud))
 	_check(int(DemoAudio.get_play_count("core_take")) == core_before + 1,
 		"core hit plays the core-take cue")
 
@@ -210,17 +217,17 @@ func _run() -> void:
 	_check(boss.is_collapsing(), "boss collapse starts")
 	_check(not _rift.is_boss_defeated(),
 		"chapter defeat waits for the collapse to finish")
-	_check(hud.get_event_text() == "双面镜崩塌 · 面盘碎裂 · 核心内爆",
+	_check(_last_event_text(hud) == "双面镜崩塌 · 面盘碎裂 · 核心内爆",
 		"collapse line names the broken plates and imploding core",
-		hud.get_event_text())
+		_last_event_text(hud))
 	_check(_rift.get_finish_sprite().modulate.r < 0.9,
 		"finish core stays dim during the collapse")
 	var collapse_done: bool = await _wait_until(
 		func() -> bool: return _rift.is_boss_defeated(), 160
 	)
 	_check(collapse_done, "boss defeat registers after the collapse")
-	_check(hud.get_event_text() == "双面镜碎裂 · 裂隙核心开启",
-		"defeat line names the mirror and the core", hud.get_event_text())
+	_check(_last_event_text(hud) == "双面镜碎裂 · 裂隙核心开启",
+		"defeat line names the mirror and the core", _last_event_text(hud))
 	_check(_rift.get_finish_sprite().modulate.r > 0.9,
 		"finish core lights up after the collapse")
 	_check(hud.get_boss_status().get_core_hp() == 2,

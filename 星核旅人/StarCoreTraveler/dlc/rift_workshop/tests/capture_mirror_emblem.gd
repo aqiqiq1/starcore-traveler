@@ -29,7 +29,6 @@ const PROGRESS: String = "user://mirror_emblem_capture.cfg"
 
 var _saved: Array[String] = []
 var _entry_commit_alpha: float = -1.0
-var _completion_commit_alpha: float = -1.0
 
 
 func _ready() -> void:
@@ -48,8 +47,8 @@ func _ready() -> void:
 	await _capture_defeat_flash()
 	await _capture_base_bay()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROGRESS))
-	print("MIRROR_EMBLEM_CAPTURE saved=%d files=%s entry_commit_alpha=%.3f completion_commit_alpha=%.3f" % [
-		_saved.size(), ", ".join(_saved), _entry_commit_alpha, _completion_commit_alpha
+	print("MIRROR_EMBLEM_CAPTURE saved=%d files=%s entry_commit_alpha=%.3f" % [
+		_saved.size(), ", ".join(_saved), _entry_commit_alpha
 	])
 	get_tree().quit(0 if _saved.size() == 15 else 1)
 
@@ -133,17 +132,19 @@ func _capture_completion_and_return() -> void:
 		hud.get_completion_primary_button().text
 	])
 	await _save("05_completion_mirror_emblem")
-	if not hud.mainline_requested.is_connected(_on_completion_mainline):
-		hud.mainline_requested.connect(_on_completion_mainline.bind(hud))
 	hud.get_completion_primary_button().pressed.emit()
-	await _wait_seconds(0.24)
-	print("COMPLETION_FADE progress=%.3f" % _completion_fade_progress(hud))
-	await _save("06_completion_ripple_fade")
-	await _wait_seconds(0.18)
-	print("COMPLETION_FADE_LATE progress=%.3f alpha=%.3f" % [
-		_completion_fade_progress(hud), _completion_fade_alpha(hud)
+	await _wait_seconds(0.12)
+	print("EXIT_MIRROR_ACTIVE active=%s alpha=%.3f" % [
+		str(rift.call("is_mirror_return_active")),
+		float(rift.call("get_mirror_return_alpha")),
 	])
-	await _save("06b_completion_fade_black")
+	await _save("06_completion_mirror_spawn")
+	await _wait_seconds(0.70)
+	print("EXIT_FADE walk_done=%s black=%.3f" % [
+		str(rift.call("is_mirror_return_walk_finished")),
+		float(rift.call("get_mirror_return_black_alpha")),
+	])
+	await _save("06b_completion_walk_fade")
 	var returned: bool = await _wait_for_scene(LOOM, 240)
 	if not returned:
 		print("CAPTURE_FAIL loom did not return")
@@ -169,21 +170,6 @@ func _capture_completion_and_return() -> void:
 	await _wait_seconds(0.12)
 	print("LOOM_EMERGE_LATE ripple=%s" % str(gate.is_ripple_active()))
 	await _save("07b_loom_return_emerge_late")
-
-
-func _on_completion_mainline(hud: RiftWorkshopHUD) -> void:
-	var fade: CompletionMirrorFade = hud.get_completion_mirror_fade()
-	_completion_commit_alpha = fade.get_cover_alpha() if fade != null else -1.0
-
-
-func _completion_fade_progress(hud: RiftWorkshopHUD) -> float:
-	var fade: CompletionMirrorFade = hud.get_completion_mirror_fade()
-	return fade.get_progress() if fade != null else -1.0
-
-
-func _completion_fade_alpha(hud: RiftWorkshopHUD) -> float:
-	var fade: CompletionMirrorFade = hud.get_completion_mirror_fade()
-	return fade.get_cover_alpha() if fade != null else -1.0
 
 
 # --- 3. defeat flash --------------------------------------------------------

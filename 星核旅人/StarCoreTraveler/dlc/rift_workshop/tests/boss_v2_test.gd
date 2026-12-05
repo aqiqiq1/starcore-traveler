@@ -13,6 +13,15 @@ extends Node
 ## the state machine (not a fake reset) drives recovery.
 
 const RIFT_SCENE: String = "res://dlc/rift_workshop/rift_workshop.tscn"
+const BOSS_SHEET: Texture2D = preload(
+	"res://dlc/rift_workshop/assets/sprites/mirror_boss_128x112_8f.png"
+)
+const FACE_GOLD: Texture2D = preload(
+	"res://dlc/rift_workshop/assets/sprites/mirror_face_gold_48x48.png"
+)
+const FACE_CYAN: Texture2D = preload(
+	"res://dlc/rift_workshop/assets/sprites/mirror_face_cyan_48x48.png"
+)
 
 var _rift: RiftWorkshop
 var _player: L3Player
@@ -245,6 +254,31 @@ func _run() -> void:
 	_check(_boss.get_clone_warn_draw_count() > 0,
 		"the double warning was really drawn",
 		str(_boss.get_clone_warn_draw_count()))
+	_check(_boss.get_clone_body_texture() == BOSS_SHEET
+		and _boss.get_clone_face_texture(true) == FACE_GOLD
+		and _boss.get_clone_face_texture(false) == FACE_CYAN,
+		"the double uses the real mirror body and both approved face plates")
+	_check(is_equal_approx(_boss.get_clone_fade_time(), 0.6),
+		"the double fades in across the whole 0.6 s warning",
+		"%.2f s" % _boss.get_clone_fade_time())
+	var target_alpha: float = _boss.get_clone_target_alpha()
+	_check(target_alpha >= 0.45 and target_alpha <= 0.55,
+		"the double target alpha is the approved translucent band",
+		"%.2f" % target_alpha)
+	var early_alpha: float = _boss.get_clone_alpha()
+	_check(early_alpha > 0.0 and early_alpha < target_alpha,
+		"the double is still fading in after the first warning frames",
+		"%.2f" % early_alpha)
+	_check(_boss.get_clone_outline_draw_count() > 0
+		and _boss.get_clone_warning_rect_draw_count() == 0,
+		"the warning draws a 1 px outline, never the old gold rectangle",
+		"outline=%d rect=%d" % [
+			_boss.get_clone_outline_draw_count(),
+			_boss.get_clone_warning_rect_draw_count(),
+		])
+	_check(is_equal_approx(_boss.get_clone_outline_pulse_period(), 0.15),
+		"the outline pulses every 0.15 s",
+		"%.2f s" % _boss.get_clone_outline_pulse_period())
 	_check(_boss.get_phase_wave_count() == wave_before
 		and _boss.get_sweep_count() == sweep_before,
 		"the real body does not fire a wave or sweep during the double",
@@ -256,6 +290,10 @@ func _run() -> void:
 	_check(release_started and _boss.get_clone_release_count() == release_before_debug + 1,
 		"the double releases exactly one low sweep",
 		"%d -> %d" % [release_before_debug, _boss.get_clone_release_count()])
+	var release_alpha: float = _boss.get_clone_alpha()
+	_check(release_alpha >= 0.449 and release_alpha <= 0.551,
+		"the releasing double stays a translucent copy, not a solid body",
+		"%.2f" % release_alpha)
 	_check(_rift.get_player_hits() == 1,
 		"a grounded player takes one health-cell hit from the double",
 		str(_rift.get_player_hits()))
@@ -284,12 +322,22 @@ func _run() -> void:
 	var clone_x: float = _boss.get_clone_global_position().x
 	await _place(clone_x - 44.0, 320.0, _boss.get_clone_positive())
 	_player.face_direction(1)
-	await _jab()
+	_push_key(KEY_J, true)
+	await _wait_physics(3)
+	_push_key(KEY_J, false)
+	await _wait_physics(2)
 	_check(String(_boss.get_last_result().get("code", "")) == "CLONE_SHATTER",
 		"a same-phase J scatters the mirror double",
 		String(_boss.get_last_result().get("code", "")))
 	_check(_boss.get_clone_shatter_count() == 1 and not _boss.is_clone_active(),
-		"the scattered double is gone")
+		"the scattered double is logically gone at once")
+	_check(_boss.is_clone_visual_visible()
+		and _boss.get_clone_shatter_visual_time_left() > 0.0,
+		"the shatter keeps a white/particle afterimage for its 0.2 s fade",
+		"%.2f s" % _boss.get_clone_shatter_visual_time_left())
+	await _wait_physics(20)
+	_check(not _boss.is_clone_visual_visible(),
+		"the shattered double is fully gone within 0.2 s")
 	await _wait_physics(40)
 	_check(_boss.get_clone_release_count() == release_before,
 		"a scattered double never releases its sweep",

@@ -85,6 +85,12 @@ func _wait_until(predicate: Callable, max_frames: int) -> bool:
 	return bool(predicate.call())
 
 
+## Rapid events are queued and a modal page clears the live row.  Copy/parity
+## checks read the last copy the chapter produced, not the current owner.
+func _last_event_text(hud: LoomHUD) -> String:
+	return hud.get_header().get_last_event_text()
+
+
 func _push_key(code: int, pressed: bool) -> void:
 	var event: InputEventKey = InputEventKey.new()
 	event.physical_keycode = code as Key
@@ -256,9 +262,9 @@ func _run() -> void:
 	_check(_loom.get_gate_hint_count() == 1,
 		"the 56 px approach fires the DLC3 reminder",
 		"x=%.1f" % _player.global_position.x)
-	_check(_loom.get_hud().get_event_text() == REGISTRY.get_summary("gate"),
+	_check(_last_event_text(_loom.get_hud()) == REGISTRY.get_summary("gate"),
 		"DLC3 shows the shared registry gate line",
-		_loom.get_hud().get_event_text())
+		_last_event_text(_loom.get_hud()))
 	var hint_count_before_contact: int = _loom.get_gate_hint_count()
 
 	var blocked: bool = await _walk_right_until(
@@ -324,10 +330,10 @@ func _run() -> void:
 		"core in the bay opens the second gate",
 		"layer=%d" % gate_second.get_collision_layer())
 	await _wait_physics(2)
-	_check(_loom.get_hud().get_event_text().contains("青核入仓")
-		and _loom.get_hud().get_event_text().contains("第二道月门"),
+	var seat_line: String = _last_event_text(_loom.get_hud())
+	_check(seat_line.contains("青核入仓") and seat_line.contains("第二道月门"),
 		"the HUD event line reports the core seating and the door",
-		_loom.get_hud().get_event_text())
+		seat_line)
 	_check(core_visual.is_animating(),
 		"the seated core keeps spinning/animating inside the bay")
 
@@ -368,9 +374,9 @@ func _run() -> void:
 	)
 	_check(checkpoint_on, "the checkpoint activates after the second gate",
 		"x=%.1f" % _player.global_position.x)
-	_check(_loom.get_hud().get_event_text().contains("检查点"),
+	_check(_last_event_text(_loom.get_hud()).contains("检查点"),
 		"the HUD event line confirms the checkpoint",
-		_loom.get_hud().get_event_text())
+		_last_event_text(_loom.get_hud()))
 	_check(checkpoint.get_state_texture() != null
 		and checkpoint.get_state_texture().resource_path.ends_with("checkpoint_active.png"),
 		"the checkpoint uses the base active texture")
