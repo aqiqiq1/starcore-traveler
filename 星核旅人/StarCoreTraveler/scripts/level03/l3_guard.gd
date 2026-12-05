@@ -76,7 +76,8 @@ const POST_REBUILD_GAP: float = 0.35
 
 const ALERT_RANGE: float = 150.0
 const ALERT_RELEASE_RANGE: float = 210.0
-const ALERT_VERTICAL_TOLERANCE: float = 30.0
+## Keep tracking a player who is jumping (apex is about 64 px).
+const ALERT_VERTICAL_TOLERANCE: float = 84.0
 const NORMAL_TRIGGER_DISTANCE: float = 46.0
 const GRAVITY_TRIGGER_DISTANCE: float = 100.0
 const PATROL_SPEED: float = 40.0
@@ -86,7 +87,10 @@ const AI_STUCK_TIME: float = 0.6
 
 const J_REACH: float = 36.0
 const J_MIN_FORWARD: float = 2.0
-const J_VERTICAL_TOLERANCE: float = 28.0
+## A jump attack must still reach the guard: allow up to this height
+## above the guard's floor, and only a small depth below it.
+const J_VERTICAL_TOLERANCE: float = 78.0
+const J_DEPTH_TOLERANCE: float = 10.0
 
 const STRIKE_FORWARD: float = 40.0
 const STRIKE_SIZE: Vector2 = Vector2(34.0, 28.0)
@@ -675,7 +679,8 @@ func receive_player_hit(
 		return _make_result("MISS_BEHIND", "miss: behind the guard", MUTED_COLOR, false)
 	if forward_gap > J_REACH:
 		return _make_result("MISS_RANGE", "miss: out of reach", MUTED_COLOR, false)
-	if absf(player.global_position.y - floor_y) > J_VERTICAL_TOLERANCE:
+	var height_above: float = floor_y - player.global_position.y
+	if height_above > J_VERTICAL_TOLERANCE or player.global_position.y > floor_y + J_DEPTH_TOLERANCE:
 		return _make_result("MISS_RANGE", "miss: too much height", MUTED_COLOR, false)
 	if _line_blocked(player.global_position + Vector2(0.0, -15.0), _chest_global(), player):
 		return _make_result("BLOCKED", "miss: stone in the way", Color("#ff7f72"), false)
