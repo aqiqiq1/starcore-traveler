@@ -1097,6 +1097,18 @@ func is_pause_menu_blocked() -> bool:
 	return _mechanic_popup != null and _mechanic_popup.is_open()
 
 
+## R guard polled by the shared pause page.  The near-gate echo film owns its
+## own dialogue pages and the failure recovery owns its black cover; R must not
+## restart the chapter behind either.  Esc is deliberately not covered here and
+## still opens/handles the pause page.
+func is_restart_blocked() -> bool:
+	if _cine.is_active() or _recovery_active or _retry_pending:
+		return true
+	if _resetting or _scene_leaving or _next_level_started:
+		return true
+	return false
+
+
 func _on_window_focus_exited() -> void:
 	_window_has_focus = false
 	if _completed:

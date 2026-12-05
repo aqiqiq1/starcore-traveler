@@ -261,8 +261,8 @@ func _test_dlc_pause(path: String, tag: String, phase_copy: String) -> void:
 		tag + " menu rows hide behind the table")
 	var controls_text: String = String(hud.call("get_controls_text"))
 	_check(controls_text.contains("移动") and controls_text.contains("跳跃")
-		and controls_text.contains("攻击") and controls_text.contains("换相")
-		and controls_text.contains("暂停") and controls_text.contains("重开"),
+		and controls_text.contains("挥击") and controls_text.contains("换相")
+		and controls_text.contains("暂停") and controls_text.contains("整关重来"),
 		tag + " table lists all six real actions", controls_text)
 	if phase_copy == "本章锁定":
 		_check(controls_text.contains("本章锁定"),

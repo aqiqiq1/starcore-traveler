@@ -1,0 +1,16 @@
+﻿Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS: L3 exposes pause menu, echo film and player
+PASS: normal play is not restart-blocked
+PASS: echo film is active
+PASS: echo film marks restart blocked
+PASS: R during the echo film does not restart the chapter
+PASS: Esc still opens the pause page during the echo film
+PASS: Esc closes the pause page again
+PASS: failure recovery marks restart blocked
+PASS: R during failure recovery does not restart the chapter
+PASS: pause can still open over failure recovery
+PASS: R is still inert from the paused recovery page
+PASS: cancelled recovery clears the restart block
+PASS: R works again after control is restored [1]
+RESTART_BLOCK_TEST checks=13 failures=0

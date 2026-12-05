@@ -30,16 +30,18 @@ const FONT_PATH: String = "res://assets/fonts/tutorial_zh.ttf"
 const TITLE: String = "星核试炼场"
 const HIT_PULSE_SECONDS: float = 1.0
 const HIT_PULSE_SCALE: float = 0.28
-## Six-row in-panel reference, keyed to the real route.  The trial keeps the
-## shared Q polarity toggle.
+## Eight-row in-panel reference, keyed to the real route.  The trial keeps
+## the shared Q polarity toggle plus the common SHIFT / F rows.
 const PAUSE_CONTROLS_HEADER: String = "本关操作"
 const PAUSE_CONTROLS_ROWS: Array = [
 	["移动", "A / D · ← / →"],
+	["奔跑", "{SHIFT}"],
 	["跳跃", "{SPACE}"],
-	["攻击", "{J}"],
+	["挥击（异相）", "{J}"],
 	["换相", "{Q}"],
-	["暂停", "{ESC}"],
-	["重开", "{R}"],
+	["阅读 / 关闭", "{F}"],
+	["整关重来", "{R}"],
+	["暂停菜单", "{ESC}"],
 ]
 
 var _root: Control
@@ -78,6 +80,10 @@ var _pause_controls_root: Control
 var _pause_controls_back: PixelMenuButton
 var _pause_controls_labels: Array[Control] = []
 var _controls_visible: bool = false
+## 返回主界面 owns a black-only cover; every page row is disabled while it
+## runs so a second Enter/click cannot fire a second hand-off.
+var _title_leave_active: bool = false
+var _title_fade: CompletionMirrorFade = null
 var _font: Font
 var _subtitle: String = ""
 var _completion_visible: bool = false
@@ -117,7 +123,7 @@ func _ready() -> void:
 ## this unhandled path makes all four entries work even if GUI key delivery is
 ## skipped.  It never runs when the pause page is hidden.
 func _unhandled_input(event: InputEvent) -> void:
-	if not _pause_visible or not (event is InputEventKey):
+	if _title_leave_active or not _pause_visible or not (event is InputEventKey):
 		return
 	var key_event: InputEventKey = event as InputEventKey
 	if not key_event.pressed or key_event.echo:
@@ -526,7 +532,7 @@ func _build_pause() -> void:
 		PixelMenuButton.Variant.OPTION
 	)
 	_pause_return.name = "ReturnButton"
-	_pause_return.pressed.connect(func() -> void: title_requested.emit())
+	_pause_return.pressed.connect(_request_title)
 	panel.add_child(_pause_return)
 
 	_pause_quit = _menu_button(
@@ -583,7 +589,7 @@ func _build_pause_controls(panel: Panel) -> void:
 	_pause_controls_root = Control.new()
 	_pause_controls_root.name = "PauseControls"
 	_pause_controls_root.position = Vector2(0.0, 56.0)
-	_pause_controls_root.size = Vector2(360.0, 174.0)
+	_pause_controls_root.size = Vector2(360.0, 180.0)
 	_pause_controls_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pause_controls_root.visible = false
 	panel.add_child(_pause_controls_root)
@@ -603,30 +609,32 @@ func _build_pause_controls(panel: Panel) -> void:
 	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pause_controls_root.add_child(divider)
 
+	# Eight rows share the 180 px reference sub-page: 15 px steps keep all
+	# eight lines plus the hint and 返回 row inside the unchanged 360x236 panel.
 	for index: int in range(PAUSE_CONTROLS_ROWS.size()):
 		var row: Array = PAUSE_CONTROLS_ROWS[index]
-		var row_y: float = 24.0 + float(index) * 18.0
+		var row_y: float = 19.0 + float(index) * 15.0
 		var keys_label: RichTextLabel = _keys_label(
-			String(row[1]), Vector2(54.0, row_y), Vector2(110.0, 16.0)
+			String(row[1]), Vector2(54.0, row_y), Vector2(110.0, 14.0)
 		)
 		_pause_controls_root.add_child(keys_label)
 		_pause_controls_labels.append(keys_label)
 		var name_label: Label = _label(
-			String(row[0]), Vector2(178.0, row_y), Vector2(128.0, 16.0), 12, MUTED
+			String(row[0]), Vector2(178.0, row_y), Vector2(128.0, 14.0), 12, MUTED
 		)
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_pause_controls_root.add_child(name_label)
 		_pause_controls_labels.append(name_label)
 
 	var hint: Label = _label(
-		"Esc / F 返回", Vector2(0.0, 134.0), Vector2(360.0, 14.0), 12, DIM
+		"Esc / F 返回", Vector2(0.0, 140.0), Vector2(360.0, 13.0), 12, DIM
 	)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_pause_controls_root.add_child(hint)
 	_pause_controls_labels.append(hint)
 
 	_pause_controls_back = _menu_button(
-		"返回", Vector2(76.0, 150.0), Vector2(208.0, 24.0),
+		"返回", Vector2(76.0, 154.0), Vector2(208.0, 24.0),
 		PixelMenuButton.Variant.OPTION
 	)
 	_pause_controls_back.name = "ControlsBackButton"
@@ -710,11 +718,37 @@ func _pause_chain() -> Array[PixelMenuButton]:
 	return chain
 
 
+## Black-only 0.38 s hand-off, then the level's real title scene change.  The
+## completion page keeps its own 0.5 s emblem fade and is not routed here.
+func _request_title() -> void:
+	if _title_leave_active:
+		return
+	_title_leave_active = true
+	_set_all_buttons_disabled(true)
+	if not CompletionMirrorFade.play_black(self, _emit_title_after_black):
+		_emit_title_after_black()
+		return
+	_title_fade = get_node_or_null("CompletionMirrorFade") as CompletionMirrorFade
+
+
+func _emit_title_after_black() -> void:
+	title_requested.emit()
+
+
+func _set_all_buttons_disabled(value: bool) -> void:
+	for button: PixelMenuButton in [
+		_pause_continue, _pause_restart, _pause_return, _pause_quit,
+		_pause_controls, _manual_button, _pause_controls_back,
+	]:
+		if button != null:
+			button.disabled = value
+
+
 func _activate_pause_entry(focused: PixelMenuButton) -> void:
 	if focused == _pause_restart:
 		restart_requested.emit()
 	elif focused == _pause_return:
-		title_requested.emit()
+		_request_title()
 	elif focused == _pause_quit:
 		quit_requested.emit()
 	elif focused == _pause_controls:
@@ -1079,6 +1113,10 @@ func _emit_completion_primary() -> void:
 
 func get_completion_mirror_fade() -> CompletionMirrorFade:
 	return get_node_or_null("CompletionMirrorFade") as CompletionMirrorFade
+
+
+func get_title_fade() -> CompletionMirrorFade:
+	return _title_fade
 
 
 func get_completion_subtitle_text() -> String:

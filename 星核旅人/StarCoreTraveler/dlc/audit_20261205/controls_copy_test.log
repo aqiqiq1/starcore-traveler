@@ -1,0 +1,149 @@
+﻿Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS: L1 table has no 鍙栨牳 [绉诲姩  A / D 路 鈫?/ 鈫?
+濂旇窇  Shift
+璺宠穬  Space
+鍒囨崲鐩告€? Q
+浜よ皥 / 闃呰  F
+鏁村叧閲嶆潵  R
+鏆傚仠鑿滃崟  Esc]
+PASS: L1 table has no E-key row [绉诲姩  A / D 路 鈫?/ 鈫?
+濂旇窇  Shift
+璺宠穬  Space
+鍒囨崲鐩告€? Q
+浜よ皥 / 闃呰  F
+鏁村叧閲嶆潵  R
+鏆傚仠鑿滃崟  Esc]
+PASS: L1 浜よ皥 / 闃呰 row is F [浜よ皥 / 闃呰  F]
+PASS: L1 rows use 鏁村叧閲嶆潵 [绉诲姩  A / D 路 鈫?/ 鈫?
+濂旇窇  Shift
+璺宠穬  Space
+鍒囨崲鐩告€? Q
+浜よ皥 / 闃呰  F
+鏁村叧閲嶆潵  R
+鏆傚仠鑿滃崟  Esc]
+PASS: L1 table has seven real rows [7]
+PASS: trial table has 8 rows [8]
+PASS: trial adds the SHIFT run row [A / D 路 鈫?/ 鈫? 绉诲姩
+Shift  濂旇窇
+Space  璺宠穬
+J  鎸ュ嚮锛堝紓鐩革級
+Q  鎹㈢浉
+F  闃呰 / 鍏抽棴
+R  鏁村叧閲嶆潵
+Esc  鏆傚仠鑿滃崟]
+PASS: trial adds the F read/close row [A / D 路 鈫?/ 鈫? 绉诲姩
+Shift  濂旇窇
+Space  璺宠穬
+J  鎸ュ嚮锛堝紓鐩革級
+Q  鎹㈢浉
+F  闃呰 / 鍏抽棴
+R  鏁村叧閲嶆潵
+Esc  鏆傚仠鑿滃崟]
+PASS: trial uses 鎸ュ嚮锛堝紓鐩革級 [A / D 路 鈫?/ 鈫? 绉诲姩
+Shift  濂旇窇
+Space  璺宠穬
+J  鎸ュ嚮锛堝紓鐩革級
+Q  鎹㈢浉
+F  闃呰 / 鍏抽棴
+R  鏁村叧閲嶆潵
+Esc  鏆傚仠鑿滃崟]
+PASS: trial uses 鏁村叧閲嶆潵 [A / D 路 鈫?/ 鈫? 绉诲姩
+Shift  濂旇窇
+Space  璺宠穬
+J  鎸ュ嚮锛堝紓鐩革級
+Q  鎹㈢浉
+F  闃呰 / 鍏抽棴
+R  鏁村叧閲嶆潵
+Esc  鏆傚仠鑿滃崟]
+PASS: trial no longer says 鏀诲嚮 [A / D 路 鈫?/ 鈫? 绉诲姩
+Shift  濂旇窇
+Space  璺宠穬
+J  鎸ュ嚮锛堝紓鐩革級
+Q  鎹㈢浉
+F  闃呰 / 鍏抽棴
+R  鏁村叧閲嶆潵
+Esc  鏆傚仠鑿滃崟]
+PASS: rift table has 8 rows [8]
+PASS: rift adds the SHIFT run row [A / D 路 鈫?/ 鈫? 绉诲姩
+Shift  濂旇窇
+Space  璺宠穬
+J  鎸ュ嚮锛堝紓鐩革級
+鏈珷閿佸畾  鎹㈢浉
+F  闃呰 / 鍏抽棴
+R  鏁村叧閲嶆潵
+Esc  鏆傚仠鑿滃崟]
+PASS: rift adds the F read/close row [A / D 路 鈫?/ 鈫? 绉诲姩
+Shift  濂旇窇
+Space  璺宠穬
+J  鎸ュ嚮锛堝紓鐩革級
+鏈珷閿佸畾  鎹㈢浉
+F  闃呰 / 鍏抽棴
+R  鏁村叧閲嶆潵
+Esc  鏆傚仠鑿滃崟]
+PASS: rift uses 鎸ュ嚮锛堝紓鐩革級 [A / D 路 鈫?/ 鈫? 绉诲姩
+Shift  濂旇窇
+Space  璺宠穬
+J  鎸ュ嚮锛堝紓鐩革級
+鏈珷閿佸畾  鎹㈢浉
+F  闃呰 / 鍏抽棴
+R  鏁村叧閲嶆潵
+Esc  鏆傚仠鑿滃崟]
+PASS: rift uses 鏁村叧閲嶆潵 [A / D 路 鈫?/ 鈫? 绉诲姩
+Shift  濂旇窇
+Space  璺宠穬
+J  鎸ュ嚮锛堝紓鐩革級
+鏈珷閿佸畾  鎹㈢浉
+F  闃呰 / 鍏抽棴
+R  鏁村叧閲嶆潵
+Esc  鏆傚仠鑿滃崟]
+PASS: rift no longer says 鏀诲嚮 [A / D 路 鈫?/ 鈫? 绉诲姩
+Shift  濂旇窇
+Space  璺宠穬
+J  鎸ュ嚮锛堝紓鐩革級
+鏈珷閿佸畾  鎹㈢浉
+F  闃呰 / 鍏抽棴
+R  鏁村叧閲嶆潵
+Esc  鏆傚仠鑿滃崟]
+PASS: loom table has 8 rows [8]
+PASS: loom adds the SHIFT run row [A / D 路 鈫?/ 鈫? 绉诲姩
+Shift  濂旇窇
+Space  璺宠穬
+J  鎸ュ嚮锛堝紓鐩革級
+Q  鎹㈢浉
+F  闃呰 / 鍏抽棴
+R  鏁村叧閲嶆潵
+Esc  鏆傚仠鑿滃崟]
+PASS: loom adds the F read/close row [A / D 路 鈫?/ 鈫? 绉诲姩
+Shift  濂旇窇
+Space  璺宠穬
+J  鎸ュ嚮锛堝紓鐩革級
+Q  鎹㈢浉
+F  闃呰 / 鍏抽棴
+R  鏁村叧閲嶆潵
+Esc  鏆傚仠鑿滃崟]
+PASS: loom uses 鎸ュ嚮锛堝紓鐩革級 [A / D 路 鈫?/ 鈫? 绉诲姩
+Shift  濂旇窇
+Space  璺宠穬
+J  鎸ュ嚮锛堝紓鐩革級
+Q  鎹㈢浉
+F  闃呰 / 鍏抽棴
+R  鏁村叧閲嶆潵
+Esc  鏆傚仠鑿滃崟]
+PASS: loom uses 鏁村叧閲嶆潵 [A / D 路 鈫?/ 鈫? 绉诲姩
+Shift  濂旇窇
+Space  璺宠穬
+J  鎸ュ嚮锛堝紓鐩革級
+Q  鎹㈢浉
+F  闃呰 / 鍏抽棴
+R  鏁村叧閲嶆潵
+Esc  鏆傚仠鑿滃崟]
+PASS: loom no longer says 鏀诲嚮 [A / D 路 鈫?/ 鈫? 绉诲姩
+Shift  濂旇窇
+Space  璺宠穬
+J  鎸ュ嚮锛堝紓鐩革級
+Q  鎹㈢浉
+F  闃呰 / 鍏抽棴
+R  鏁村叧閲嶆潵
+Esc  鏆傚仠鑿滃崟]
+CONTROLS_COPY_TEST checks=23 failures=0

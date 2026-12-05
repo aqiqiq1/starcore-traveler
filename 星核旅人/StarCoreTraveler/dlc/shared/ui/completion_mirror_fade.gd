@@ -12,8 +12,15 @@ extends CanvasLayer
 ## removes itself with the HUD on the scene change; if the destination is
 ## missing, a 1.5 s fallback reveal avoids a permanently black screen.
 
+signal black_reached(alpha: float)
+
 const VIEW_SIZE: Vector2 = Vector2(640.0, 360.0)
 const DURATION: float = 0.5
+## Pause / game-over / failure-page return: a shorter black-only hand-off.  The
+## 0.05 s hold guarantees at least one fully black drawn frame before the real
+## scene change, so the switch never lands on a half-faded frame.
+const RETURN_DURATION: float = 0.38
+const RETURN_BLACK_HOLD: float = 0.05
 const LAYER_OFFSET: int = 30
 const FALLBACK_REVEAL: float = 1.5
 const COVER_COLOR: Color = Color(0.003, 0.008, 0.010, 1.0)
@@ -28,6 +35,9 @@ var _emblem_center: Vector2 = Vector2(492.0, 103.0)
 var _callback: Callable = Callable()
 var _fired: bool = false
 var _tween: Tween = null
+var _duration: float = DURATION
+var _black_hold: float = 0.0
+var _ripple_enabled: bool = true
 
 
 class RippleLayer:
@@ -63,6 +73,28 @@ class RippleLayer:
 ## Starts the hand-off.  Returns false when another fade already owns this HUD
 ## (double click / held Enter); the caller then does nothing.
 static func play(hud: CanvasLayer, on_black: Callable) -> bool:
+	return _spawn(hud, on_black, DURATION, 0.0, true)
+
+
+## Black-only variant for pause / game-over / failure-page exits.  No emblem
+## ripple: the page itself stays readable until the screen is completely black,
+## then the caller's real scene change runs.  Returns false when a fade already
+## owns this HUD.
+static func play_black(
+	hud: CanvasLayer,
+	on_black: Callable,
+	duration: float = RETURN_DURATION
+) -> bool:
+	return _spawn(hud, on_black, duration, RETURN_BLACK_HOLD, false)
+
+
+static func _spawn(
+	hud: CanvasLayer,
+	on_black: Callable,
+	duration: float,
+	black_hold: float,
+	ripple_enabled: bool
+) -> bool:
 	if hud == null or not is_instance_valid(hud):
 		return false
 	if hud.get_node_or_null("CompletionMirrorFade") != null:
@@ -70,6 +102,9 @@ static func play(hud: CanvasLayer, on_black: Callable) -> bool:
 	var fade: CompletionMirrorFade = CompletionMirrorFade.new()
 	fade.name = "CompletionMirrorFade"
 	fade._callback = on_black
+	fade._duration = maxf(duration, 0.01)
+	fade._black_hold = maxf(black_hold, 0.0)
+	fade._ripple_enabled = ripple_enabled
 	hud.add_child(fade)
 	return true
 
@@ -86,15 +121,18 @@ func _ready() -> void:
 	_cover.color = Color(COVER_COLOR.r, COVER_COLOR.g, COVER_COLOR.b, 0.0)
 	_cover.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_cover)
-	_ripple = RippleLayer.new()
-	_ripple.name = "Ripple"
-	(_ripple as RippleLayer).center = _emblem_center
-	add_child(_ripple)
+	if _ripple_enabled:
+		_ripple = RippleLayer.new()
+		_ripple.name = "Ripple"
+		(_ripple as RippleLayer).center = _emblem_center
+		add_child(_ripple)
 	_tween = create_tween()
 	_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	_tween.tween_method(_set_progress, 0.0, 1.0, DURATION).set_trans(
+	_tween.tween_method(_set_progress, 0.0, 1.0, _duration).set_trans(
 		Tween.TRANS_SINE
 	).set_ease(Tween.EASE_IN)
+	if _black_hold > 0.0:
+		_tween.tween_interval(_black_hold)
 	_tween.tween_callback(_on_reached_black)
 	# Missing destination fallback: reveal the old page instead of freezing on
 	# black.  A real scene change frees this node long before it runs.
@@ -128,6 +166,7 @@ func _on_reached_black() -> void:
 	_fired = true
 	if _cover != null:
 		_cover.color.a = 1.0
+	black_reached.emit(1.0)
 	if _callback.is_valid():
 		_callback.call()
 
@@ -147,6 +186,10 @@ func get_progress() -> float:
 
 func get_cover_alpha() -> float:
 	return _cover.color.a if _cover != null else 0.0
+
+
+func get_duration() -> float:
+	return _duration
 
 
 func get_emblem_center() -> Vector2:

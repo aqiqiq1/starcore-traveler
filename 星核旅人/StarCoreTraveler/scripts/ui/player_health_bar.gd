@@ -25,6 +25,10 @@ const HUD_POSITION: Vector2 = Vector2(14.0, 324.0)
 @export var filled_color: Color = Color("#d95757")
 @export var low_color: Color = Color("#ff7b7b")
 @export var empty_color: Color = Color(0.13, 0.07, 0.08, 0.98)
+## 1 px inner rim for an empty cell.  The approved dark #211214 fill stays, but
+## the lighter rim separates each lost cell from the near-black outer frame so
+## the remaining cell count is readable after damage.
+@export var empty_rim_color: Color = Color("#5a3438")
 @export var frame_color: Color = Color(0.02, 0.035, 0.04, 1.0)
 @export var trim_color: Color = Color("#f4cd63")
 @export var highlight_color: Color = Color(1.0, 0.88, 0.78, 0.75)
@@ -110,6 +114,32 @@ func _draw() -> void:
 			draw_rect(
 				Rect2(inner.position, Vector2(inner.size.x, 1.0)),
 				highlight_color
+			)
+		else:
+			# 1 px lightweight inner rim on each empty slot.  The dark fill stays
+			# visible inside it, while the lost cells no longer merge into the
+			# near-black frame.
+			draw_rect(
+				Rect2(inner.position, Vector2(inner.size.x, 1.0)),
+				empty_rim_color
+			)
+			draw_rect(
+				Rect2(
+					Vector2(inner.position.x, inner.end.y - 1.0),
+					Vector2(inner.size.x, 1.0)
+				),
+				empty_rim_color
+			)
+			draw_rect(
+				Rect2(inner.position, Vector2(1.0, inner.size.y)),
+				empty_rim_color
+			)
+			draw_rect(
+				Rect2(
+					Vector2(inner.end.x - 1.0, inner.position.y),
+					Vector2(1.0, inner.size.y)
+				),
+				empty_rim_color
 			)
 	# A 1 px gold underline ties the bar to the game's gold UI trim.
 	draw_rect(

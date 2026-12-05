@@ -1,0 +1,11 @@
+﻿Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS: two empty cells are the measured state
+PASS: empty cell keeps its approved fill and adds a separate rim colour
+PASS: empty rim improves contrast against the cell frame [old=1.11 new=1.89]
+HEALTH_EMPTY_CONTRAST old=1.11 new=1.89 frame=05090aff rim=5a3438ff
+PASS: normal-windup warning fill starts at 0.25..0.30 [0.28]
+PASS: normal-windup warning floor is a real visibility gain [old=0.10 new=0.28]
+PASS: normal-windup warning carries a 2 px bright edge [2.0 px]
+GUARD_WARNING old_alpha=0.10 new_alpha=0.28 edge=2.0px
+CONTRAST_TEST checks=6 failures=0

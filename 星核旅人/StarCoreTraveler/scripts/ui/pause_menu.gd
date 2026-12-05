@@ -62,6 +62,11 @@ var _settings_open: bool = false
 var _manual_close_guard: bool = false
 var _completion_active: bool = false
 var _scene_leaving: bool = false
+## True from the 返回主界面 press until the black cover hands the real scene
+## change to the level.  All pause rows are disabled and no pause/R key may
+## fight the transition during it.
+var _return_fade_active: bool = false
+var _return_fade: CompletionMirrorFade = null
 
 
 func _ready() -> void:
@@ -78,7 +83,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if _scene_leaving or not _can_use():
+	if _scene_leaving or _return_fade_active or not _can_use():
 		return
 	# The manual is its own always-processing overlay above this page.  While it
 	# is open (or on the same frame its Esc/F closed it) the pause page must not
@@ -152,6 +157,11 @@ func get_manual() -> MechanicManual:
 
 func is_manual_open() -> bool:
 	return _manual != null and _manual.is_open()
+
+
+## The black-only cover that owns the 返回主界面 hand-off (test/evidence hook).
+func get_return_fade() -> CompletionMirrorFade:
+	return _return_fade
 
 
 func open_manual() -> void:
@@ -329,6 +339,11 @@ func _handle_reset() -> void:
 		return
 	if _manual != null and _manual.is_open():
 		return
+	# L3 marks its cinematic / dialogue / failure-recovery window as blocked;
+	# only R waits, Esc still routes through _handle_pause normally.
+	if level_node != null and level_node.has_method("is_restart_blocked") \
+			and bool(level_node.call("is_restart_blocked")):
+		return
 	if _open:
 		_restart_from_pause()
 		return
@@ -372,10 +387,31 @@ func _restart_from_pause() -> void:
 
 
 func _on_return_pressed() -> void:
-	if not _open:
+	if not _open or _return_fade_active:
 		return
+	# Keep the paused page and the tree state untouched while the shared
+	# black-only cover reaches alpha 1, then leave.  Disabling the rows first
+	# makes a double click or held Enter inert.
+	_return_fade_active = true
+	_set_all_buttons_disabled(true)
+	if not CompletionMirrorFade.play_black(self, _finish_return_to_menu):
+		_finish_return_to_menu()
+		return
+	_return_fade = get_node_or_null("CompletionMirrorFade") as CompletionMirrorFade
+
+
+func _finish_return_to_menu() -> void:
 	prepare_scene_change()
 	return_to_menu_requested.emit()
+
+
+func _set_all_buttons_disabled(value: bool) -> void:
+	for button: PixelMenuButton in [
+		_continue_button, _settings_button, _manual_button, _restart_button,
+		_return_button, _quit_button,
+	]:
+		if button != null:
+			button.disabled = value
 
 
 func _on_quit_pressed() -> void:

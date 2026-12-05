@@ -64,6 +64,10 @@ const SHELL_HITS_TO_BREAK: int = 2
 const NORMAL_WINDUP_TIME: float = 0.50
 const NORMAL_SLAM_TIME: float = 0.46
 const NORMAL_STRIKE_TIME: float = 0.16
+## The last 0.30 s of the normal windup paints the real forward strike zone.
+## The first frame already reads as danger: 0.28 fill plus a 2 px bright edge.
+const WINDUP_WARNING_MIN_ALPHA: float = 0.28
+const WINDUP_WARNING_EDGE_WIDTH: float = 2.0
 const GRAVITY_ENTRY_TIME: float = 0.20
 const GRAVITY_LOOP_TIME: float = 1.10
 const GRAVITY_CHARGE_TIME: float = GRAVITY_ENTRY_TIME + GRAVITY_LOOP_TIME
@@ -1426,6 +1430,14 @@ func get_gravity_charge_time() -> float:
 	return GRAVITY_CHARGE_TIME
 
 
+func get_windup_warning_min_alpha() -> float:
+	return WINDUP_WARNING_MIN_ALPHA
+
+
+func get_windup_warning_edge_width() -> float:
+	return WINDUP_WARNING_EDGE_WIDTH
+
+
 func get_j_reach() -> float:
 	return J_REACH
 
@@ -1511,7 +1523,9 @@ func _draw() -> void:
 		var warn_start: float = NORMAL_WINDUP_TIME - 0.30
 		if _action_elapsed >= warn_start:
 			var ratio: float = clampf((_action_elapsed - warn_start) / 0.30, 0.0, 1.0)
-			_draw_forward_zone(Color(color.r, color.g, color.b, 0.10 + 0.20 * ratio))
+			_draw_forward_zone(Color(
+				color.r, color.g, color.b, WINDUP_WARNING_MIN_ALPHA + 0.14 * ratio
+			))
 	elif _state == State.NORMAL_SLAM and _action_elapsed < NORMAL_STRIKE_TIME:
 		_draw_forward_zone(Color(color.r, color.g, color.b, 0.34))
 	if _state == State.GRAVITY_CHARGE or _state == State.GRAVITY_RELEASE:
@@ -1522,6 +1536,14 @@ func _draw_forward_zone(zone_color: Color) -> void:
 	var x0: float = minf(float(_facing) * 8.0, float(_facing) * (8.0 + STRIKE_SIZE.x))
 	var rect: Rect2 = Rect2(Vector2(x0, -STRIKE_SIZE.y - 2.0), STRIKE_SIZE)
 	draw_rect(rect, zone_color)
+	# 2 px bright edge: the danger rectangle is readable in the first 0.30 s,
+	# even before the translucent fill builds toward the strike.
+	draw_rect(
+		rect,
+		Color(zone_color.r, zone_color.g, zone_color.b, minf(1.0, zone_color.a + 0.38)),
+		false,
+		WINDUP_WARNING_EDGE_WIDTH
+	)
 	draw_line(Vector2(rect.position.x, -1.0), Vector2(rect.end.x, -1.0), Color(zone_color, 0.85), 2.0)
 
 

@@ -30,16 +30,18 @@ const PAUSE_SUBTITLE: String = "星核织机 · 城内"
 const PAUSE_NOTE: String = "返回主界面不保存本章进度"
 const COMPLETION_SUBTITLE: String = "城内的经线松开，星核的梭子终于停下。"
 const COMPLETION_NOTE: String = "本章结算 · 暂停菜单可查看操作"
-## Six-row in-panel reference, keyed to the real route.  This chapter keeps the
-## shared Q polarity toggle, so the row stays 换相 Q.
+## Eight-row in-panel reference, keyed to the real route.  This chapter keeps
+## the shared Q polarity toggle plus the common SHIFT run and F read/close rows.
 const PAUSE_CONTROLS_HEADER: String = "本关操作"
 const PAUSE_CONTROLS_ROWS: Array = [
 	["移动", "A / D · ← / →"],
+	["奔跑", "{SHIFT}"],
 	["跳跃", "{SPACE}"],
-	["攻击", "{J}"],
+	["挥击（异相）", "{J}"],
 	["换相", "{Q}"],
-	["暂停", "{ESC}"],
-	["重开", "{R}"],
+	["阅读 / 关闭", "{F}"],
+	["整关重来", "{R}"],
+	["暂停菜单", "{ESC}"],
 ]
 const COMPLETION_PANEL_POSITION: Vector2 = Vector2(120.0, 75.0)
 const COMPLETION_PANEL_SIZE: Vector2 = Vector2(400.0, 210.0)
@@ -85,6 +87,10 @@ var _pause_controls_root: Control
 var _pause_controls_back: PixelMenuButton
 var _pause_controls_labels: Array[Control] = []
 var _controls_visible: bool = false
+## Pause / game-over 返回标题 share one black-only cover and one disabled-page
+## guard, so a double click cannot request two scene changes.
+var _title_leave_active: bool = false
+var _title_fade: CompletionMirrorFade = null
 var _game_over_overlay: ColorRect
 var _game_over_panel: Panel
 var _game_over_hearts: HitPips
@@ -177,7 +183,8 @@ func get_chrome_alpha() -> float:
 ## 继续游戏 -> 重新开始本章 -> 返回主界面 -> 退出游戏 -> 继续游戏.  The game
 ## over page uses its own two-button ring.
 func _unhandled_input(event: InputEvent) -> void:
-	if not (_pause_visible or _game_over_visible) or not (event is InputEventKey):
+	if _title_leave_active or not (_pause_visible or _game_over_visible) \
+			or not (event is InputEventKey):
 		return
 	var key_event: InputEventKey = event as InputEventKey
 	if not key_event.pressed or key_event.echo:
@@ -214,7 +221,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if focused == _pause_restart:
 			restart_requested.emit()
 		elif focused == _pause_title:
-			title_requested.emit()
+			_request_title()
 		elif focused == _pause_quit:
 			quit_requested.emit()
 		elif focused == _pause_controls:
@@ -240,7 +247,7 @@ func _handle_game_over_key(code: int) -> void:
 	if code == int(KEY_ENTER) or code == int(KEY_KP_ENTER) or code == int(KEY_SPACE):
 		get_viewport().set_input_as_handled()
 		if index == 1:
-			title_requested.emit()
+			_request_title()
 		else:
 			restart_requested.emit()
 	elif code == int(KEY_DOWN) or code == int(KEY_TAB):
@@ -589,7 +596,7 @@ func _build_pause() -> void:
 		PixelMenuButton.Variant.OPTION
 	)
 	_pause_title.name = "TitleButton"
-	_pause_title.pressed.connect(func() -> void: title_requested.emit())
+	_pause_title.pressed.connect(_request_title)
 	panel.add_child(_pause_title)
 
 	_pause_quit = _menu_button(
@@ -643,7 +650,7 @@ func _build_pause_controls(panel: Panel) -> void:
 	_pause_controls_root = Control.new()
 	_pause_controls_root.name = "PauseControls"
 	_pause_controls_root.position = Vector2(0.0, 56.0)
-	_pause_controls_root.size = Vector2(360.0, 174.0)
+	_pause_controls_root.size = Vector2(360.0, 180.0)
 	_pause_controls_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pause_controls_root.visible = false
 	panel.add_child(_pause_controls_root)
@@ -663,30 +670,32 @@ func _build_pause_controls(panel: Panel) -> void:
 	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pause_controls_root.add_child(divider)
 
+	# Eight rows share the 180 px reference sub-page: 15 px steps keep all
+	# eight lines plus the hint and 返回 row inside the unchanged 360x236 panel.
 	for index: int in range(PAUSE_CONTROLS_ROWS.size()):
 		var row: Array = PAUSE_CONTROLS_ROWS[index]
-		var row_y: float = 24.0 + float(index) * 18.0
+		var row_y: float = 19.0 + float(index) * 15.0
 		var keys_label: RichTextLabel = _keys_label(
-			String(row[1]), Vector2(54.0, row_y), Vector2(110.0, 16.0)
+			String(row[1]), Vector2(54.0, row_y), Vector2(110.0, 14.0)
 		)
 		_pause_controls_root.add_child(keys_label)
 		_pause_controls_labels.append(keys_label)
 		var name_label: Label = _label(
-			String(row[0]), Vector2(178.0, row_y), Vector2(128.0, 16.0), 12, MUTED
+			String(row[0]), Vector2(178.0, row_y), Vector2(128.0, 14.0), 12, MUTED
 		)
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_pause_controls_root.add_child(name_label)
 		_pause_controls_labels.append(name_label)
 
 	var hint: Label = _label(
-		"Esc / F 返回", Vector2(0.0, 134.0), Vector2(360.0, 14.0), 12, DIM
+		"Esc / F 返回", Vector2(0.0, 140.0), Vector2(360.0, 13.0), 12, DIM
 	)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_pause_controls_root.add_child(hint)
 	_pause_controls_labels.append(hint)
 
 	_pause_controls_back = _menu_button(
-		"返回", Vector2(76.0, 150.0), Vector2(208.0, 24.0),
+		"返回", Vector2(76.0, 154.0), Vector2(208.0, 24.0),
 		PixelMenuButton.Variant.OPTION
 	)
 	_pause_controls_back.name = "ControlsBackButton"
@@ -827,7 +836,7 @@ func _build_game_over() -> void:
 		PixelMenuButton.Variant.OPTION
 	)
 	_game_over_title_button.name = "GameOverTitleButton"
-	_game_over_title_button.pressed.connect(func() -> void: title_requested.emit())
+	_game_over_title_button.pressed.connect(_request_title)
 	panel.add_child(_game_over_title_button)
 
 	_game_over_note = _label(
@@ -1062,6 +1071,33 @@ func _focus_game_over() -> void:
 		_game_over_retry.grab_focus()
 
 
+## Shared pause / game-over exit: stay on the page until the black-only cover
+## reaches alpha 1, then hand the real title change to the chapter.
+func _request_title() -> void:
+	if _title_leave_active:
+		return
+	_title_leave_active = true
+	_set_all_buttons_disabled(true)
+	if not CompletionMirrorFade.play_black(self, _emit_title_after_black):
+		_emit_title_after_black()
+		return
+	_title_fade = get_node_or_null("CompletionMirrorFade") as CompletionMirrorFade
+
+
+func _emit_title_after_black() -> void:
+	title_requested.emit()
+
+
+func _set_all_buttons_disabled(value: bool) -> void:
+	for button: PixelMenuButton in [
+		_pause_continue, _pause_restart, _pause_title, _pause_quit,
+		_pause_controls, _manual_button, _pause_controls_back,
+		_game_over_retry, _game_over_title_button,
+	]:
+		if button != null:
+			button.disabled = value
+
+
 func _format_time(seconds: float) -> String:
 	var total: int = maxi(int(floor(seconds)), 0)
 	return "%02d:%02d" % [total / 60, total % 60]
@@ -1292,6 +1328,10 @@ func get_restart_button() -> PixelMenuButton:
 
 func get_title_button() -> PixelMenuButton:
 	return _pause_title
+
+
+func get_title_fade() -> CompletionMirrorFade:
+	return _title_fade
 
 
 func get_quit_button() -> PixelMenuButton:

@@ -28,6 +28,23 @@ const REVERB_PREDELAY_MSEC: float = 35.0
 ## is set on the loaded stream here, in code, on purpose.
 const MUSIC_DB: float = -6.0
 
+## Every local event cue is 6 dB below the old hand-off table, so the chapter
+## sits with the base levels instead of 6..9 dB above them.  The boss theme
+## keeps MUSIC_DB (-6), untouched.
+const NODE_HIT_DB: float = -6.0
+const BULLET_DB: float = -14.0
+const NODE_BREAK_DB: float = -6.0
+const CORE_HIT_DB: float = -6.0
+const CORE_EXPOSED_DB: float = -6.0
+const DENY_DB: float = -9.0
+const TELEGRAPH_DB: float = -8.0
+const SWEEP_DB: float = -6.0
+const SUMMON_DB: float = -6.0
+const FIRE_DB: float = -6.0
+const GEAR_DB: float = -6.0
+const STAGE_DB: float = -6.0
+const COMPLETE_DB: float = -6.0
+
 const NODE_HIT: AudioStreamWAV = preload(
 	"res://dlc/star_loom/assets/audio/sfx_node_hit.wav"
 )
@@ -85,20 +102,20 @@ var _hit_plays: int = 0
 
 func _ready() -> void:
 	_ensure_reverb_bus()
-	_node_hit = _make_player("NodeHit", NODE_HIT, 0.0)
-	_bullet = _make_player("Bullet", NODE_HIT, -8.0)
+	_node_hit = _make_player("NodeHit", NODE_HIT, NODE_HIT_DB)
+	_bullet = _make_player("Bullet", NODE_HIT, BULLET_DB)
 	_bullet.pitch_scale = 0.74
-	_node_break = _make_player("NodeBreak", NODE_BREAK, 0.0)
-	_core_hit = _make_player("CoreHit", CORE_HIT, 0.0)
-	_core_exposed = _make_player("CoreExposed", CORE_EXPOSED, 0.0)
-	_deny = _make_player("Deny", DENY, -3.0)
-	_telegraph = _make_player("Telegraph", TELEGRAPH, -2.0)
-	_sweep = _make_player("Sweep", SWEEP, 0.0)
-	_summon = _make_player("Summon", SUMMON, 0.0)
-	_fire = _make_player("Fire", FIRE, 0.0)
-	_gear = _make_player("Gear", GEAR, 0.0)
-	_stage = _make_player("Stage", STAGE, 0.0)
-	_complete = _make_player("Complete", COMPLETE, 0.0)
+	_node_break = _make_player("NodeBreak", NODE_BREAK, NODE_BREAK_DB)
+	_core_hit = _make_player("CoreHit", CORE_HIT, CORE_HIT_DB)
+	_core_exposed = _make_player("CoreExposed", CORE_EXPOSED, CORE_EXPOSED_DB)
+	_deny = _make_player("Deny", DENY, DENY_DB)
+	_telegraph = _make_player("Telegraph", TELEGRAPH, TELEGRAPH_DB)
+	_sweep = _make_player("Sweep", SWEEP, SWEEP_DB)
+	_summon = _make_player("Summon", SUMMON, SUMMON_DB)
+	_fire = _make_player("Fire", FIRE, FIRE_DB)
+	_gear = _make_player("Gear", GEAR, GEAR_DB)
+	_stage = _make_player("Stage", STAGE, STAGE_DB)
+	_complete = _make_player("Complete", COMPLETE, COMPLETE_DB)
 	_setup_music()
 
 

@@ -1,0 +1,83 @@
+﻿Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS: L1 pause exposes 杩斿洖
+PASS: L1 pause creates the shared black cover
+PASS: L1 pause disables 杩斿洖 immediately (double-click guard)
+PASS: L1 pause second press adds no second cover
+PASS: L1 pause returns to level_01.tscn [res://scenes/level_01.tscn]
+PASS: L1 pause black_reached alpha is 1 before the change [1.000]
+PASS: L1 pause scene change only after cover alpha 1 [1.000]
+PASS: L1 pause cover duration is 0.35..0.45 s [0.380]
+PASS: L1 pause hand-off is a real fade, not a hard cut [858 ms]
+PASS: L1 pause returning clears the tree pause
+PASS: L2 pause exposes 杩斿洖
+PASS: L2 pause creates the shared black cover
+PASS: L2 pause disables 杩斿洖 immediately (double-click guard)
+PASS: L2 pause second press adds no second cover
+PASS: L2 pause returns to level_01.tscn [res://scenes/level_01.tscn]
+PASS: L2 pause black_reached alpha is 1 before the change [1.000]
+PASS: L2 pause scene change only after cover alpha 1 [1.000]
+PASS: L2 pause cover duration is 0.35..0.45 s [0.380]
+PASS: L2 pause hand-off is a real fade, not a hard cut [855 ms]
+PASS: L2 pause returning clears the tree pause
+PASS: L3 pause exposes 杩斿洖
+PASS: L3 pause creates the shared black cover
+PASS: L3 pause disables 杩斿洖 immediately (double-click guard)
+PASS: L3 pause second press adds no second cover
+PASS: L3 pause returns to level_01.tscn [res://scenes/level_01.tscn]
+PASS: L3 pause black_reached alpha is 1 before the change [1.000]
+PASS: L3 pause scene change only after cover alpha 1 [1.000]
+PASS: L3 pause cover duration is 0.35..0.45 s [0.380]
+PASS: L3 pause hand-off is a real fade, not a hard cut [871 ms]
+PASS: L3 pause returning clears the tree pause
+PASS: trial pause exposes 杩斿洖
+PASS: trial pause creates the shared black cover
+PASS: trial pause disables 杩斿洖 immediately (double-click guard)
+PASS: trial pause second press adds no second cover
+PASS: trial pause returns to level_01.tscn [res://scenes/level_01.tscn]
+PASS: trial pause black_reached alpha is 1 before the change [1.000]
+PASS: trial pause scene change only after cover alpha 1 [1.000]
+PASS: trial pause cover duration is 0.35..0.45 s [0.380]
+PASS: trial pause hand-off is a real fade, not a hard cut [867 ms]
+PASS: trial pause returning clears the tree pause
+PASS: rift pause exposes 杩斿洖
+PASS: rift pause creates the shared black cover
+PASS: rift pause disables 杩斿洖 immediately (double-click guard)
+PASS: rift pause second press adds no second cover
+PASS: rift pause returns to level_01.tscn [res://scenes/level_01.tscn]
+PASS: rift pause black_reached alpha is 1 before the change [1.000]
+PASS: rift pause scene change only after cover alpha 1 [1.000]
+PASS: rift pause cover duration is 0.35..0.45 s [0.380]
+PASS: rift pause hand-off is a real fade, not a hard cut [866 ms]
+PASS: rift pause returning clears the tree pause
+PASS: loom pause exposes 杩斿洖
+PASS: loom pause creates the shared black cover
+PASS: loom pause disables 杩斿洖 immediately (double-click guard)
+PASS: loom pause second press adds no second cover
+PASS: loom pause returns to level_01.tscn [res://scenes/level_01.tscn]
+PASS: loom pause black_reached alpha is 1 before the change [1.000]
+PASS: loom pause scene change only after cover alpha 1 [1.000]
+PASS: loom pause cover duration is 0.35..0.45 s [0.380]
+PASS: loom pause hand-off is a real fade, not a hard cut [866 ms]
+PASS: loom pause returning clears the tree pause
+PASS: rift game over exposes 杩斿洖鏍囬
+PASS: rift game over creates the shared black cover
+PASS: rift game over disables 杩斿洖 immediately (double-click guard)
+PASS: rift game over second press adds no second cover
+PASS: rift game over returns to level_01.tscn [res://scenes/level_01.tscn]
+PASS: rift game over black_reached alpha is 1 before the change [1.000]
+PASS: rift game over scene change only after cover alpha 1 [1.000]
+PASS: rift game over cover duration is 0.35..0.45 s [0.380]
+PASS: rift game over hand-off is a real fade, not a hard cut [867 ms]
+PASS: rift game over returning clears the tree pause
+PASS: loom game over exposes 杩斿洖鏍囬
+PASS: loom game over creates the shared black cover
+PASS: loom game over disables 杩斿洖 immediately (double-click guard)
+PASS: loom game over second press adds no second cover
+PASS: loom game over returns to level_01.tscn [res://scenes/level_01.tscn]
+PASS: loom game over black_reached alpha is 1 before the change [1.000]
+PASS: loom game over scene change only after cover alpha 1 [1.000]
+PASS: loom game over cover duration is 0.35..0.45 s [0.380]
+PASS: loom game over hand-off is a real fade, not a hard cut [868 ms]
+PASS: loom game over returning clears the tree pause
+RETURN_TITLE_FADE_TEST checks=80 failures=0

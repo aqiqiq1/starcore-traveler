@@ -293,21 +293,26 @@ func _run() -> void:
 	await _wait_process(3)
 	_check(_trial.get_hud().get_title_button().has_focus(),
 		"trial pause focus reaches 返回主界面")
+	# The pause page now holds the frame and the track until its black-only
+	# cover reaches alpha 1, then _return_to_title() unpauses the tree and stops
+	# the track immediately before the real scene change.  Sample the ambience
+	# at its own tree_exiting moment, which is the new activation boundary.
+	var stopped_on_exit: Array[bool] = [false]
+	ambience.tree_exiting.connect(
+		func() -> void: stopped_on_exit[0] = not ambience.is_playing()
+	)
 	_push_key(KEY_ENTER, true)
-	# _return_to_title() unpauses the tree and stops the track synchronously
-	# inside this input dispatch; checking both now proves the stop happened
-	# (a still-playing player would resume with the unpause).
-	var left_unpaused: bool = not get_tree().paused
-	var stopped_on_title: bool = not ambience.is_playing()
 	_push_key(KEY_ENTER, false)
-	_check(left_unpaused and stopped_on_title, "trial ambience stops when 返回主界面 is activated")
 	var changed: bool = false
-	for _index: int in range(150):
+	for _index: int in range(180):
 		var current: Node = get_tree().current_scene
 		if current != null and current != _trial:
 			changed = true
 			break
 		await get_tree().process_frame
+	var left_unpaused: bool = not get_tree().paused
+	_check(left_unpaused and stopped_on_exit[0],
+		"trial ambience stops before the 返回主界面 scene hand-off")
 	var current: Node = get_tree().current_scene
 	var path: String = current.scene_file_path if current != null else ""
 	_check(changed and path == LEVEL_01, "pause 返回主界面 still returns to level_01", path)

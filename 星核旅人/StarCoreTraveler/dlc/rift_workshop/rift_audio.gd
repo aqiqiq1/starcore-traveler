@@ -33,20 +33,22 @@ const SLAM_PATH: String = "res://assets/level03_prototype/audio_slam.ogg"
 const MUSIC_PATH: String = "res://dlc/rift_workshop/assets/audio/mirror_boss.ogg"
 const DEFEAT_PATH: String = "res://dlc/rift_workshop/assets/audio/mirror_defeat.ogg"
 ## Same -6 dB local-music level as the star-loom chapter.  The player stays on
-## the Master bus, so the existing master-volume slider controls it.
+## the Master bus, so the existing master-volume slider controls it.  The boss
+## theme keeps this level; only the local event cues drop another 6 dB.
 const MUSIC_DB: float = -6.0
-const DEFEAT_DB: float = -2.0
+const DEFEAT_DB: float = -8.0
 
-# The WAVs are peak-normalised to -3 dBFS (hum -9 dBFS), so these player gains
-# are the real final peaks: inversion / complete -3 dBFS, bridge -5 dBFS when it
-# forms and -7 dBFS when it dissolves, at the base levels' audible level without
-# stacking into clipping (one deck change fires at most one coalesced chime).
-const INVERSION_DB: float = 0.0
-const BRIDGE_SOLID_DB: float = -2.0
-const BRIDGE_GONE_DB: float = -4.0
-const COMPLETE_DB: float = 0.0
-## -4 dB on a -3 dBFS peak cue leaves headroom beside the ambience.
-const SLAM_DB: float = -4.0
+# Every local event cue is now exactly 6 dB below the old hand-off table,
+# matching the base levels' -9..-13 dBFS SFX peaks instead of sitting 6..9 dB
+# above them.  The boss theme above is unchanged.
+const INVERSION_DB: float = -6.0
+const BRIDGE_SOLID_DB: float = -8.0
+const BRIDGE_GONE_DB: float = -10.0
+const COMPLETE_DB: float = -6.0
+## -10 dB on a -3 dBFS peak cue leaves headroom beside the ambience.
+const SLAM_DB: float = -10.0
+## One dry refusal cue; -12 dB on a -6 dBFS generated hum keeps it a hint.
+const DENY_DB: float = -12.0
 ## One sweep resolution per attack; the coalesce window only protects against
 ## a duplicated signal in the same 60 ms.
 const SLAM_COALESCE_MS: int = 60
@@ -76,7 +78,7 @@ func _ready() -> void:
 		_slam.stream = ResourceLoader.load(
 			SLAM_PATH, "", ResourceLoader.CACHE_MODE_IGNORE
 		) as AudioStream
-	_deny = _make_player("Deny", DENY_STREAM, -6.0)
+	_deny = _make_player("Deny", DENY_STREAM, DENY_DB)
 	_defeat = _make_player("Defeat", null, DEFEAT_DB)
 	_setup_defeat(DEFEAT_PATH)
 	_setup_music(MUSIC_PATH)
